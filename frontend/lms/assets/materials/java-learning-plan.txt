@@ -1,0 +1,8 @@
+NEXTGEN ACADEMY — DEMO STUDY PLAN
+
+1. Review one lesson at a time.
+2. Try the small code exercise before reading a solution.
+3. Keep notes on questions and assumptions.
+4. Revisit completed topics as needed.
+
+This local text file is sample learning material, not an official course handout.

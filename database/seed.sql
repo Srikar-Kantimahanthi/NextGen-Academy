@@ -1,0 +1,2 @@
+-- Stage 1 intentionally creates no application tables or seed records.
+-- Add data seeds alongside the Stage 2+ migrations that define their tables.

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827"><meta name="description" content="Secure administration sign in for NextGen Academy">
+  <title>Admin Login | NextGen Academy</title>
+  <link rel="stylesheet" href="/auth/auth.css"><script defer src="/auth/auth.js"></script>
+</head>
+<body class="admin-theme">
+  <main class="auth-shell">
+    <aside class="auth-aside" aria-label="NextGen Academy administration portal">
+      <a class="auth-brand" href="/" aria-label="NextGen Academy homepage"><span class="auth-brand-mark" aria-hidden="true">N</span><span class="auth-brand-copy">NextGen Academy<small>ADMIN PORTAL</small></span></a>
+      <div class="auth-aside-copy"><p class="eyebrow">Administrative access</p><h1>One secure view. <span>Every detail.</span></h1><p>Sign in to the administration portal using an account created by an authorized administrator.</p></div>
+      <div class="auth-aside-note"><span aria-hidden="true">◆</span><span>Admin access is verified on the server and restricted to active administrator accounts.</span></div>
+    </aside>
+    <section class="auth-main" aria-labelledby="admin-login-heading">
+      <div class="auth-card compact">
+        <header class="auth-heading"><h2 id="admin-login-heading">Admin sign in</h2><p>Sign in to the NextGen Academy administration portal.</p></header>
+        <div class="demo-note"><span aria-hidden="true">i</span><span>Administrator accounts are provisioned securely; public student registration cannot create admin access.</span></div>
+        <form class="auth-form" id="admin-login-form" novalidate>
+          <div class="form-row"><label for="admin-email">Admin email <span class="required-mark" aria-hidden="true">*</span></label><div class="input-wrap"><input id="admin-email" name="email" type="email" autocomplete="username" required placeholder="admin@example.com"></div><p class="field-error" id="admin-email-error"></p></div>
+          <div class="form-row"><label for="admin-password">Password <span class="required-mark" aria-hidden="true">*</span></label><div class="input-wrap has-toggle"><input id="admin-password" name="password" type="password" autocomplete="current-password" required placeholder="Enter password"><button class="password-toggle" type="button" data-password-toggle="admin-password" aria-label="Show password" aria-pressed="false"></button></div><p class="field-error" id="admin-password-error"></p></div>
+          <div class="form-options"><label class="checkbox-label"><input type="checkbox" name="remember"> Keep me signed in for 30 days</label><a class="text-link" href="/auth/forgot-password.html?type=admin">Forgot password?</a></div>
+          <button class="auth-submit" type="submit">Sign In</button>
+          <div class="auth-status" id="admin-login-status" role="status" aria-live="polite"></div>
+        </form>
+        <footer class="auth-footer"><a class="text-link" href="/">← Public website</a></footer>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

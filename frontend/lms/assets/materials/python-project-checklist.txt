@@ -1,0 +1,9 @@
+NEXTGEN ACADEMY — DEMO PYTHON PROJECT CHECKLIST
+
+[ ] Explain what the program does.
+[ ] Split the work into focused functions.
+[ ] Handle an invalid input case.
+[ ] Include a small, repeatable test.
+[ ] Document assumptions and limitations.
+
+This local text file is sample learning material, not an official course handout.

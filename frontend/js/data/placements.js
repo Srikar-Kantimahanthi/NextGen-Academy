@@ -1,0 +1,5 @@
+window.NEXTGEN_PLACEMENTS = [
+  { id: 'story-asha', name: 'Asha R.', role: 'Junior Software Developer · demonstration story', courseId: 'java-full-stack', image: '/assets/images/trainer-meera.svg', company: 'Sample employer · fictional', quote: 'Breaking the capstone into small features helped me explain my code and share my progress with confidence.', packageLabel: 'Sample profile · not an outcome record' },
+  { id: 'story-vikram', name: 'Vikram S.', role: 'Data Analyst · demonstration story', courseId: 'data-science', image: '/assets/images/trainer-arjun.svg', company: 'Sample employer · fictional', quote: 'I built a small analysis portfolio and got more comfortable presenting my assumptions, charts and findings.', packageLabel: 'Sample profile · not an outcome record' },
+  { id: 'story-neha', name: 'Neha M.', role: 'QA Engineer · demonstration story', courseId: 'software-testing', image: '/assets/images/trainer-kavya.svg', company: 'Sample employer · fictional', quote: 'Practising how to describe a bug clearly helped me feel more prepared for collaborative quality work.', packageLabel: 'Sample profile · not an outcome record' }
+];

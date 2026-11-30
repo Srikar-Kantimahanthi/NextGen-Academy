@@ -1,0 +1,5 @@
+window.LMS_ANNOUNCEMENTS = [
+  { id: 'announcement-lab', title: 'This week’s guided lab schedule', category: 'Course update', priority: 'Important', publishedAt: window.LMSDate.at(-1), courseId: 'java-full-stack', read: false, body: 'The Java practice lab is planned for later this week. Bring one question from your current exercise; this is a sample notice for the LMS demo.' },
+  { id: 'announcement-maintenance', title: 'Learning portal maintenance window', category: 'Notice', priority: 'Information', publishedAt: window.LMSDate.at(-2), courseId: '', read: false, body: 'A short maintenance window is shown here as illustrative content. No production service is scheduled by this demonstration.' },
+  { id: 'announcement-project', title: 'Share your project progress', category: 'Learning tip', priority: 'Information', publishedAt: window.LMSDate.at(-5), courseId: 'python-full-stack', read: true, body: 'A small, regular progress note can make it easier to ask for feedback. This sample announcement does not notify a real instructor.' }
+];

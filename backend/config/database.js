@@ -1,0 +1,59 @@
+const mysql = require('mysql2/promise');
+
+let pool;
+
+function getConnectionPool() {
+  if (pool) return pool;
+
+  const required = ['DB_HOST', 'DB_USER', 'DB_NAME'];
+  const missing = required.filter(name => !process.env[name]);
+  if (process.env.DB_PASSWORD === undefined) missing.push('DB_PASSWORD');
+  if (missing.length) {
+    const error = new Error(`Missing database configuration: ${missing.join(', ')}`);
+    error.code = 'DB_CONFIG_MISSING';
+    throw error;
+  }
+
+  const port = Number(process.env.DB_PORT || 3306);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    const error = new Error('DB_PORT must be an integer between 1 and 65535.');
+    error.code = 'DB_CONFIG_INVALID';
+    throw error;
+  }
+
+  pool = mysql.createPool({
+    host: process.env.DB_HOST,
+    port,
+    user: process.env.DB_USER,
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME,
+    charset: 'utf8mb4',
+    connectTimeout: 5000,
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0,
+    enableKeepAlive: true,
+    multipleStatements: false
+  });
+
+  return pool;
+}
+
+async function checkDatabaseConnection() {
+  const connectionPool = getConnectionPool();
+  await connectionPool.query('SELECT 1');
+  return true;
+}
+
+async function closeDatabasePool() {
+  if (!pool) return;
+  const currentPool = pool;
+  pool = undefined;
+  await currentPool.end();
+}
+
+module.exports = {
+  getConnectionPool,
+  checkDatabaseConnection,
+  closeDatabasePool
+};
