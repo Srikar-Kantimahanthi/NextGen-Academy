@@ -17,16 +17,34 @@ function errorHandler(error, _request, response, _next) {
   if (error.code === 'ER_NO_REFERENCED_ROW_2') {
     return response.status(400).json({ status: 'error', message: 'Choose a valid related course or module.' });
   }
-  const databaseUnavailable = ['DB_CONFIG_MISSING', 'DB_CONFIG_INVALID', 'DB_UNAVAILABLE', 'ECONNREFUSED', 'ETIMEDOUT', 'EHOSTUNREACH', 'ECONNRESET', 'ER_ACCESS_DENIED_ERROR', 'ER_BAD_DB_ERROR', 'PROTOCOL_CONNECTION_LOST'].includes(error.code)
-    || (typeof error.code === 'string' && error.code.startsWith('ER_'));
+  const databaseUnavailable = [
+    'DB_CONFIG_MISSING',
+    'DB_CONFIG_INVALID',
+    'DB_UNAVAILABLE',
+    'ECONNREFUSED',
+    'ETIMEDOUT',
+    'EHOSTUNREACH',
+    'ECONNRESET',
+    'ENOTFOUND',
+    'ER_ACCESS_DENIED_ERROR',
+    'ER_BAD_DB_ERROR',
+    'PROTOCOL_CONNECTION_LOST'
+  ].includes(error.code);
   const status = databaseUnavailable
     ? 503
     : 500;
 
   if (status === 500) {
-    console.error('Request failed.');
+    console.error('Request failed:', {
+      code: error.code || null,
+      message: error.message || 'Unknown error',
+      stack: error.stack
+    });
   } else {
-    console.warn('Database operation unavailable.');
+    console.warn('Database operation unavailable:', {
+      code: error.code || null,
+      message: error.message || 'Database connection unavailable'
+    });
   }
 
   response.status(status).json({
