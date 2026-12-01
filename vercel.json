@@ -1,0 +1,9 @@
+
+{
+  "rewrites": [
+    {
+      "source": "/api/:path*",
+      "destination": "https://nextgen-academy-0uaj.onrender.com/api/:path*"
+    }
+  ]
+}
