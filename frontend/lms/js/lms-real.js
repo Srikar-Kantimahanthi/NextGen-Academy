@@ -56,6 +56,7 @@
         <nav aria-label="Student learning">
           <a href="#/dashboard" class="${location.hash.startsWith('#/courses') ? '' : 'active'}">Overview</a>
           <a href="#/courses" class="${location.hash.startsWith('#/courses') ? 'active' : ''}">My Courses</a>
+          <a href="#/materials">Study materials</a>
           <a href="#/assignments">Assignments</a><a href="#/notes">My Notes</a>
           <a href="#/calendar">Calendar</a><a href="#/notifications">Notifications</a>
           <a href="#/certificates">Certificates</a><a href="#/support">Support</a>
@@ -193,8 +194,9 @@
   }
 
   function featureView(routeName, data) {
-    const title = ({ assignments:'Assignments', notes:'My Notes', calendar:'Learning calendar', notifications:'Notifications', certificates:'Certificates', support:'Help & support', profile:'My profile' })[routeName] || routeName;
+    const title = ({ materials:'Study materials', assignments:'Assignments', notes:'My Notes', calendar:'Learning calendar', notifications:'Notifications', certificates:'Certificates', support:'Help & support', profile:'My profile' })[routeName] || routeName;
     let body = '';
+    if (routeName === 'materials') body = `<div class="lms-real-feature-list">${(data.items||[]).map(item=>`<article class="lms-real-course-card"><div><small>${escapeHtml(item.course_title)} · ${escapeHtml(item.lesson_title)}</small><h2>${escapeHtml(item.title)}</h2><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">Open material</a></div></article>`).join('')||'<p class="lms-real-empty">No learning materials are available for your enrolled courses yet.</p>'}</div>`;
     if (routeName === 'assignments') body = `<div class="lms-real-feature-list">${(data.items||[]).map(a=>`<article class="lms-real-course-card"><div><small>${escapeHtml(a.course_title)} · Due ${escapeHtml(a.due_at||'No due date')} · Maximum ${escapeHtml(a.max_marks)}</small><h2>${escapeHtml(a.title)}</h2><p>${escapeHtml(a.description)}</p><p>${escapeHtml(a.instructions)}</p><p>Status: ${escapeHtml(a.submission_status||'Not submitted')} ${a.marks==null?'':`· Marks ${escapeHtml(a.marks)}`}</p>${a.feedback?`<p>Feedback: ${escapeHtml(a.feedback)}</p>`:''}${a.attachment_name&&a.submission_id?`<p><a href="/api/lms/submissions/${a.submission_id}/attachment">Download your attachment: ${escapeHtml(a.attachment_name)}</a></p>`:''}<form data-submit-assignment="${a.id}"><textarea name="answer" maxlength="20000" placeholder="Your answer">${escapeHtml(a.answer||'')}</textarea><label>Attachment (PDF, TXT, PNG or JPEG; up to 5 MB)<input name="attachment" type="file" accept=".pdf,.txt,.png,.jpg,.jpeg,application/pdf,text/plain,image/png,image/jpeg"></label><button ${a.submission_id&&!a.allow_resubmission?'disabled':''}>${a.submission_id?'Resubmit':'Submit answer'}</button></form></div></article>`).join('')||'<p class="lms-real-empty">No assignments for your enrolled courses.</p>'}</div>`;
     if (routeName === 'notes') body = `<form id="note-form"><label>Title<input name="title" maxlength="180"></label><label>Note<textarea name="body" required maxlength="20000"></textarea></label><button>Save note</button></form><div>${(data.items||[]).map(n=>`<article class="lms-real-course-card"><div><h2>${escapeHtml(n.title||'Note')}</h2><p>${escapeHtml(n.body)}</p><small>${escapeHtml(n.course_title||'General note')} · Updated ${escapeHtml(n.updated_at)}</small><button data-edit-note="${n.id}" data-title="${escapeHtml(n.title||'')}" data-body="${escapeHtml(n.body)}">Edit</button><button data-delete-note="${n.id}">Delete</button></div></article>`).join('')||'<p class="lms-real-empty">No saved notes yet.</p>'}</div>`;
     if (routeName === 'calendar') body = `<div>${(data.items||[]).map(e=>`<article class="lms-real-course-card"><div><small>${escapeHtml(e.event_type)} · ${escapeHtml(e.starts_at)}</small><h2>${escapeHtml(e.title)}</h2><p>${escapeHtml(e.description||'')}</p></div></article>`).join('')||'<p class="lms-real-empty">No upcoming course events.</p>'}</div>`;
@@ -249,8 +251,8 @@
         coursesView();
         return;
       }
-      if (['assignments','notes','calendar','notifications','certificates','support','profile'].includes(routeName)) {
-        const endpoint = { assignments:'/api/lms/assignments', notes:'/api/lms/notes', calendar:'/api/lms/calendar', notifications:'/api/lms/notifications', certificates:'/api/lms/certificates', support:'/api/lms/support', profile:'/api/auth/student/profile' }[routeName];
+      if (['materials','assignments','notes','calendar','notifications','certificates','support','profile'].includes(routeName)) {
+        const endpoint = { materials:'/api/lms/materials', assignments:'/api/lms/assignments', notes:'/api/lms/notes', calendar:'/api/lms/calendar', notifications:'/api/lms/notifications', certificates:'/api/lms/certificates', support:'/api/lms/support', profile:'/api/auth/student/profile' }[routeName];
         const result = await jsonRequest(endpoint);
         if (routeName === 'profile') student = result.user;
         featureView(routeName, result);

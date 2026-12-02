@@ -1,11 +1,11 @@
 # NextGen Academy
 
-The project includes an Express API, a public academy website, an admin dashboard, a student LMS, database-backed authentication, and a MySQL-backed website/course CMS. The interfaces use HTML, CSS and vanilla JavaScript. CMS pages, sections, homepage banners, course categories and courses are stored in MySQL; other dashboard/LMS records and most user activity remain demonstration data.
+The project includes an Express API, a public academy website, an admin dashboard, a student LMS, database-backed authentication, a website/course CMS, and persistent admin and LMS workflows. The interfaces use HTML, CSS and vanilla JavaScript. MySQL-compatible databases, including TiDB Cloud, are supported. Some public and student-facing sample content remains demonstration data.
 
 ## Requirements
 
 - **Node.js 18 or later**, including npm. Check with `node --version` and `npm --version`.
-- **MySQL Server 8 or later**. The MySQL command-line client (`mysql`) is useful for setup.
+- **MySQL 8+ or a MySQL-compatible database such as TiDB Cloud**. The MySQL command-line client (`mysql`) is useful for setup.
 - **An SMTP account** for password recovery and (when configured) student email verification.
 - A terminal and a code editor such as Visual Studio Code.
 
@@ -20,7 +20,7 @@ npm.cmd --version
 
 ## 2. Install and prepare MySQL
 
-Install and start MySQL Server 8 using its official installer or a managed provider. Configure the database connection in `.env` first. The migration command creates the database and authentication tables; the MySQL account needs permission to create the database and tables.
+Install and start MySQL 8 or configure a managed MySQL-compatible provider such as TiDB Cloud. Configure the database connection in `.env` first. The migration command creates the database and application tables; the migration account needs permission to create the database and tables.
 
 ```powershell
 npm.cmd run db:migrate
@@ -49,6 +49,7 @@ DB_PORT=3306
 DB_USER=your_mysql_user
 DB_PASSWORD=replace_with_your_mysql_password
 DB_NAME=nextgen_academy
+DB_SSL=false
 ```
 
 Copy `.env.example` to `.env` and set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and `SESSION_SECRET`. Generate a unique session secret rather than using a placeholder:
@@ -57,11 +58,11 @@ Copy `.env.example` to `.env` and set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSW
 $env:SESSION_SECRET = node -e "process.stdout.write(require('node:crypto').randomBytes(48).toString('hex'))"
 ```
 
-Copy that generated value into your ignored `.env`; do not commit it or put database credentials in frontend files. In production, set `NODE_ENV=production`, use HTTPS, use a unique secret of at least 32 bytes, set `APP_BASE_URL` to the HTTPS site origin and set `TRUST_PROXY=true` only when TLS terminates at a trusted reverse proxy. Production session cookies are Secure, HttpOnly and SameSite=Strict.
+Copy that generated value into your ignored `.env`; do not commit it or put database credentials in frontend files. Enable TLS for TiDB Cloud with `DB_SSL=true`. In production, set `NODE_ENV=production`, use HTTPS, use a unique secret of at least 32 bytes, and set `APP_BASE_URL` to `https://nextgen-academy-tau.vercel.app`. Set `TRUST_PROXY=true` behind Render's TLS-terminating reverse proxy so Secure session cookies work; use `false` for direct local access. Production session cookies are Secure, HttpOnly and SameSite=Strict.
 
 Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, and `MAIL_FROM` to enable email verification and password recovery. Without SMTP, registration works but email verification is disabled; password recovery returns an explicit unavailable response and does not create reset tokens or claim that an email was sent. Configure SMTP before enabling public account registration in production.
 
-For production least privilege, use `DB_USER`/`DB_PASSWORD` for runtime DML access and optionally set `DB_MIGRATION_USER`/`DB_MIGRATION_PASSWORD` to a separate account with database/schema migration privileges. The migration account is used only by `npm.cmd run db:migrate`; the running application and admin seeding script use the runtime DB account.
+For production least privilege, grant the runtime `DB_USER` the required DML privileges on all application tables (including the Stage 10 tables), and optionally set `DB_MIGRATION_USER`/`DB_MIGRATION_PASSWORD` to a separate account with database/schema migration privileges. The migration account is used only by `npm.cmd run db:migrate`; the running application and admin seeding script use the runtime DB account. The frontend calls same-origin `/api` paths; `frontend/vercel.json` proxies them to Render, so no browser CORS configuration or frontend database/API secret is required.
 
 ## 5. Start the server
 
@@ -95,11 +96,11 @@ The public pages are:
 - `/placements.html` — career support and fictional sample stories
 - `/testimonials.html` — fictional sample reviews
 - `/blog.html` and `/blog-details.html?article=start-software-portfolio` — sample articles
-- `/contact.html` — contact details and frontend-only enquiry form
+- `/contact.html` — contact details and enquiry form
 
-Course categories, courses and homepage CMS content load from the public CMS API. Existing sample trainer, batch, testimonial, placement and blog data remains in files under `frontend/js/data/`. Catalogue search and filters, mobile navigation, course details, blog search, testimonial controls, FAQ accordions, and native client-side form validation run in the browser. The enquiry form displays a demo confirmation only; it does not transmit or persist submitted information.
+Course categories, courses and homepage CMS content load from the public CMS API. Public trainer, batch, testimonial, placement, blog and announcement content can load from the admin operations API, with local sample content retained as fallback. The enquiry form posts to `/api/public/enquiries` and stores submissions in MySQL for admin follow-up. Catalogue search and filters, mobile navigation, course details, blog search, testimonial controls, FAQ accordions, and native client-side form validation run in the browser.
 
-All trainer profiles, testimonials, placement stories, statistics, batch dates, prices and contact details are sample content. Career support does not promise hiring outcomes. Authentication and payment processing remain frontend demonstrations until later stages.
+Seeded trainer profiles, testimonials, placement stories, statistics, batch dates, prices and contact details are sample content. Career support does not promise hiring outcomes. Authentication is database-backed; payment processing is not implemented.
 
 ### Stage 5 authentication UI
 
@@ -130,9 +131,9 @@ The LMS course activity starts from existing sample catalogue content, while ent
 
 ### Stage 7 CMS
 
-The admin frontend is available at `/admin/` after administrator sign-in. CMS routes include `#/pages`, `#/sections`, `#/banners`, `#/categories` and `#/courses`. These pages support persistent create, read, update, delete, ordering, visibility and draft/published state. The public API returns only records that are both published and visible. CMS text is rendered as escaped plain text; image references accept HTTPS URLs or local `/assets/images/` paths. File uploads are not implemented.
+The admin frontend is available at `/admin/` after administrator sign-in. CMS routes include `#/pages`, `#/sections`, `#/banners`, `#/categories` and `#/courses`. These pages support persistent create, read, update, delete, ordering, visibility and draft/published state. The public API returns only records that are both published and visible. CMS text is rendered as escaped plain text; image references accept HTTPS URLs or local `/assets/images/` paths. Image uploads are handled through the media library; course lessons accept video URLs and private PDF/TXT material uploads.
 
-The CMS migration seeds the existing sample course catalogue, categories, homepage and initial banner. Other admin dashboard areas, website settings, media-library previews, and student/enquiry/activity records remain illustrative in-memory demos and reset on refresh. The demo media picker does not upload files to Express.
+The CMS migration seeds the existing sample course catalogue, categories, homepage and initial banner. Student, enquiry, activity, batch, trainer, blog, testimonial, placement, announcement, media and website-setting administration use database-backed Stage 10 APIs and require migrations `007`–`011`. Some sample records and the separate student Study Materials page remain demonstration content.
 
 Public CMS endpoints:
 
@@ -148,7 +149,7 @@ Administrator endpoints use `/api/cms/admin/:resource` for `pages`, `sections`, 
 
 The student learning interface is available at `/lms/` after student sign-in. Its hash-based navigation includes the overview, courses, course lesson player, calendar, assignments, notes, notifications, certificates, profile and support. Course records reuse the public-site course data.
 
-The sample video player does not stream course media. Assignment file uploads are not configured; answer submissions are text-based. Only the supplied sample text materials have downloadable files; missing resources are labeled. No meeting links are configured, and the Join action explains this instead of opening a fake meeting. Stage 9 certificates are issued from persisted course completion records and downloadable as PDFs. Support tickets and replies are persisted.
+The real lesson player uses video and resource URLs configured on published lessons. The Study Materials listing loads resources for the student's enrolled courses, and uploaded files are served only to enrolled students. Assignment file uploads accept PDF, TXT, PNG and JPEG, while answer submissions can also be text-based. No meeting links are configured, and the Join action explains this instead of opening a fake meeting. Stage 9 certificates are issued from persisted course completion records and downloadable as PDFs. Support tickets and replies are persisted.
 
 For the API health check:
 
@@ -236,7 +237,7 @@ NextGen-Academy/
 
 ## Stage boundaries
 
-Stage 6 adds account authentication, MySQL sessions, role-protected admin/student entry, password recovery and optional email verification. Stage 7 adds the MySQL-backed public CMS for website pages/sections, homepage banners, categories and courses. Remaining dashboard and public enquiry limitations are documented by their feature areas.
+Stage 6 adds account authentication, MySQL sessions, role-protected admin/student entry, password recovery and optional email verification. Stage 7 adds the MySQL-backed public CMS for website pages/sections, homepage banners, categories and courses. Stage 10 adds database-backed academy operations and public enquiry management.
 
 ## Stage 8 LMS
 
@@ -252,13 +253,17 @@ Apply pending migrations with `npm.cmd run db:migrate` only after checking that 
 
 ## Stage 9.1 uploads, reminders, and admin controls
 
-Migration `006_lms_uploads_reminders.sql` adds a student profile-image metadata table and a unique reminder ledger. It creates new tables and does not alter existing LMS records. Assignment uploads accept PDF, TXT, PNG and JPEG up to 5 MB; profile images accept PNG, JPEG and WebP up to 2 MB. The backend checks extension, MIME type, basic file signatures/structure, stores generated filenames under `backend/uploads/private/`, and serves them only through authenticated owner/admin routes. This directory is outside Express's public frontend static root.
+Migration `006_lms_uploads_reminders.sql` adds a student profile-image metadata table and a unique reminder ledger. It creates new tables and does not alter existing LMS records. Assignment uploads accept PDF, TXT, PNG and JPEG up to 5 MB; profile images accept PNG, JPEG and WebP up to 2 MB. The backend checks extension, MIME type, basic file signatures/structure, stores generated filenames outside Express's public frontend static root, and serves files only through authenticated owner/admin or enrolled-student routes. `PRIVATE_UPLOAD_DIR` can point at a persistent disk mount; when unset, the default is `backend/uploads/private/`. On Render, set it to an absolute directory on the service's persistent disk so uploads survive deploys and restarts. Keep the existing default path unchanged until any existing uploaded files have been safely copied to the disk.
 
 The server runs the reminder worker immediately at startup and polls once per minute. It creates one persistent notification for each unsubmitted published assignment per enrolled student at the 24-hour and 1-hour windows. A unique database key prevents duplicate reminders across repeated polls or multiple server instances. The database ledger and notification insert are committed together.
 
 Run `npm.cmd run db:migrate` after confirming the configured development target and backup; the Stage 9.1 tests use the existing dedicated test database through `LMS_TEST_DB_NAME`, `AUTH_TEST_DB_NAME`, and `CMS_TEST_DB_NAME`.
 
 Student LMS APIs are mounted under `/api/lms`; administrator module, lesson, enrollment and progress APIs use the existing session and CSRF authorization. Run migrations before starting the server. Set `LMS_TEST_DB_NAME` to a dedicated database named `nextgen_academy_test_*` to execute the LMS integration test.
+
+## Stage 10 admin operations
+
+Migrations `007`–`011` add persistent academy enquiries, admin activity and permissions, students' admin status, trainers, batches, public content, settings and media management. Runtime APIs require the matching database tables and grants. The admin curriculum editor can add, edit and delete modules and lessons; deleting curriculum also removes saved lesson progress, so the UI requires explicit confirmation.
 
 ### Dedicated MySQL integration database grants
 

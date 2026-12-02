@@ -37,6 +37,7 @@ test('database-backed LMS enrollment, progress, completion and admin authorizati
   const studentJar = { cookie: '', csrf: '' };
   const otherJar = { cookie: '', csrf: '' };
   const adminJar = { cookie: '', csrf: '' };
+  let pool;
   let studentId;
   let otherStudentId;
   let adminId;
@@ -44,6 +45,8 @@ test('database-backed LMS enrollment, progress, completion and admin authorizati
   let moduleId;
   let lessonOneId;
   let lessonTwoId;
+  const mediaFiles = [];
+  const mediaIds = [];
 
   function rememberCookie(jar, response) {
     const cookie = response.headers.get('set-cookie');
@@ -96,7 +99,7 @@ test('database-backed LMS enrollment, progress, completion and admin authorizati
   }
 
   try {
-    const pool = getConnectionPool();
+    pool = getConnectionPool();
     const studentHash = await bcrypt.hash(password, 4);
     const [student] = await pool.execute(
       'INSERT INTO students (name, email, phone, password_hash, is_active, is_verified) VALUES (?, ?, ?, ?, 1, 1)',
@@ -217,6 +220,46 @@ test('database-backed LMS enrollment, progress, completion and admin authorizati
     assert.equal(contentData.totalLessons, 2);
     assert.equal(contentData.modules[0].lessons[0].id, lessonOneId);
     assert.equal(contentData.modules[0].lessons[1].id, lessonTwoId);
+
+    const materialBuffer = Buffer.from('%PDF-1.4\n1 0 obj\n<<>>\nendobj\n%%EOF');
+    const materialUpload = await multipartRequest('/api/lms/admin/materials', {
+      jar: adminJar,
+      file: { fieldName: 'file', filename: 'course-notes.pdf', mimeType: 'application/pdf', buffer: materialBuffer }
+    });
+    assert.equal(materialUpload.status, 201);
+    const uploadedMaterial = await materialUpload.json();
+    assert.match(uploadedMaterial.url, /^\/api\/lms\/materials\/\d+$/);
+    mediaIds.push(uploadedMaterial.id);
+    const [[uploadedMedia]] = await pool.execute('SELECT stored_name FROM academy_media WHERE id=?', [uploadedMaterial.id]);
+    mediaFiles.push(uploadedMedia.stored_name);
+
+    const attachMaterial = await request(`/api/lms/admin/lessons/${lessonOneId}`, {
+      method: 'PUT',
+      jar: adminJar,
+      body: {
+        moduleId,
+        title: 'Lesson One',
+        description: 'First lesson',
+        videoUrl: 'https://example.test/video-one.mp4',
+        resourceUrl: uploadedMaterial.url,
+        resourceName: uploadedMaterial.name,
+        additionalResources: [],
+        sortOrder: 0,
+        isPublished: 1
+      }
+    });
+    assert.equal(attachMaterial.status, 200);
+    const studentMaterials = await request('/api/lms/materials', { jar: studentJar });
+    assert.equal(studentMaterials.status, 200);
+    assert.ok((await studentMaterials.json()).items.some(item => item.url === uploadedMaterial.url));
+    const otherStudentMaterials = await request('/api/lms/materials', { jar: otherJar });
+    assert.equal(otherStudentMaterials.status, 200);
+    assert.deepEqual((await otherStudentMaterials.json()).items, []);
+    const otherStudentDownload = await request(uploadedMaterial.url, { jar: otherJar });
+    assert.equal(otherStudentDownload.status, 404);
+    const studentDownload = await request(uploadedMaterial.url, { jar: studentJar });
+    assert.equal(studentDownload.status, 200);
+    assert.equal(Buffer.from(await studentDownload.arrayBuffer()).toString(), materialBuffer.toString());
 
     const unauthorized = await request(`/api/lms/courses/${courseId}`, { jar: otherJar });
     assert.equal(unauthorized.status, 403);
@@ -424,6 +467,8 @@ test('database-backed LMS enrollment, progress, completion and admin authorizati
       body: { moduleId, title: 'Edited Lesson With Existing Completion', description: 'Lesson text updated safely.', videoUrl: '', resourceUrl: '', resourceName: '', additionalResources: [], sortOrder: 3, isPublished: 1 }
     });
     assert.equal(editLesson.status, 200);
+    const removedMaterialDownload = await request(uploadedMaterial.url, { jar: studentJar });
+    assert.equal(removedMaterialDownload.status, 404);
     const [[moduleAuditCount]] = await pool.execute("SELECT COUNT(*) total FROM admin_activity_logs WHERE admin_id=? AND entity_type='module' AND entity_id=? AND action IN ('module.created','module.updated')", [adminId, moduleId]);
     const [[lessonAuditCount]] = await pool.execute("SELECT COUNT(*) total FROM admin_activity_logs WHERE admin_id=? AND entity_type='lesson' AND entity_id=? AND action IN ('lesson.created','lesson.updated')", [adminId, lessonOneId]);
     assert.equal(Number(moduleAuditCount.total), 1, 'A module update should produce exactly one audit entry.');
@@ -462,6 +507,8 @@ test('database-backed LMS enrollment, progress, completion and admin authorizati
     const [profileFiles] = await pool.execute('SELECT file_name FROM lms_student_profile_images WHERE student_id IN (?, ?)', [studentId, otherStudentId]);
     for (const file of submissionFiles) await removePrivateUpload(file.attachment_path, 'assignments');
     for (const file of profileFiles) await removePrivateUpload(file.file_name, 'profiles');
+    for (const file of mediaFiles) await removePrivateUpload(file, 'media');
+    for (const id of mediaIds) await pool.execute('DELETE FROM academy_media WHERE id=?', [id]);
     await pool.execute('DELETE FROM courses WHERE id = ?', [courseId]);
     await pool.execute('DELETE FROM students WHERE id IN (?, ?)', [studentId, otherStudentId]);
     await pool.execute('DELETE FROM admin_activity_logs WHERE admin_id = ?', [adminId]);

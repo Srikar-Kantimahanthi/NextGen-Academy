@@ -1,8 +1,12 @@
 const express = require('express');
 const crypto = require('node:crypto');
+const fs = require('node:fs/promises');
+const path = require('node:path');
 const { getConnectionPool } = require('../config/database');
 const { requireRole } = require('../middleware/auth');
 const { requireCsrf } = require('../middleware/csrf');
+const { multipartUpload } = require('../middleware/privateUpload');
+const { storePrivateUpload, resolvePrivateUpload, removePrivateUpload } = require('../services/private-files');
 const { recordAdminActivity } = require('../services/admin-activity');
 
 const router = express.Router();
@@ -68,6 +72,62 @@ async function requireEnrolledCourse(request, courseId) {
   );
   return rows[0] || null;
 }
+
+router.get('/materials', studentOnly, async (request, response, next) => {
+  try {
+    const [items] = await getConnectionPool().execute(
+      `SELECT l.id AS lesson_id,l.title AS lesson_title,
+        COALESCE(NULLIF(l.resource_name,''),l.title) AS title,l.resource_url AS url,
+        c.title AS course_title,l.updated_at
+        FROM course_lessons l
+        JOIN course_modules m ON m.id=l.module_id
+        JOIN courses c ON c.id=m.course_id
+        JOIN course_enrollments e ON e.course_id=c.id
+        WHERE e.student_id=? AND e.enrollment_status IN ('active','completed')
+          AND c.status='published' AND c.is_visible=1
+          AND m.is_published=1 AND l.is_published=1 AND l.resource_url<>''
+        ORDER BY c.title,m.sort_order,l.sort_order,l.id`,
+      [request.authUser.id]
+    );
+    response.json({ items });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get('/materials/:id', studentOnly, async (request, response, next) => {
+  if (!validId(request.params.id)) return response.status(404).json({ status: 'error', message: 'Material not found.' });
+  try {
+    const [[material]] = await getConnectionPool().execute(
+      `SELECT media.stored_name,media.mime_type,media.original_name
+        FROM academy_media media
+        JOIN course_lessons l ON l.resource_url=CONCAT('/api/lms/materials/',media.id)
+        JOIN course_modules m ON m.id=l.module_id
+        JOIN courses c ON c.id=m.course_id
+        JOIN course_enrollments e ON e.course_id=c.id
+        WHERE media.id=? AND media.is_private=1 AND media.category='document'
+          AND e.student_id=? AND e.enrollment_status IN ('active','completed')
+          AND c.status='published' AND c.is_visible=1
+          AND m.is_published=1 AND l.is_published=1
+        LIMIT 1`,
+      [Number(request.params.id), request.authUser.id]
+    );
+    if (!material) return response.status(404).json({ status: 'error', message: 'Material not found.' });
+    const target = resolvePrivateUpload(material.stored_name, 'media');
+    if (!target) return response.status(404).json({ status: 'error', message: 'Material not found.' });
+    await fs.access(target);
+    response.set('Content-Type', material.mime_type);
+    response.set('X-Content-Type-Options', 'nosniff');
+    response.set('Cache-Control', 'private, no-store');
+    response.set('Content-Disposition', `attachment; filename="${path.basename(material.original_name).replace(/["\\\r\n]/g, '_')}"`);
+    response.sendFile(target, error => {
+      if (error && !response.headersSent) next(error);
+    });
+  } catch (error) {
+    if (error.code === 'ENOENT') return response.status(404).json({ status: 'error', message: 'Material not found.' });
+    next(error);
+  }
+});
 
 async function recalculateProgress(connection, studentId, courseId) {
   const [[lessonRow]] = await connection.execute(
@@ -582,7 +642,8 @@ async function validateLessonPayload(body) {
   if (videoUrl && !/^https?:\/\//i.test(videoUrl) && !/^\/uploads\//i.test(videoUrl)) {
     throw Object.assign(new Error('Video URL must be HTTP(S) or a local secure upload URL.'), { statusCode: 400 });
   }
-  if (resourceUrl && !/^https?:\/\//i.test(resourceUrl) && !/^\/uploads\//i.test(resourceUrl)) {
+  if (resourceUrl && !/^https?:\/\//i.test(resourceUrl) && !/^\/uploads\//i.test(resourceUrl)
+    && !/^\/api\/lms\/materials\/\d+$/.test(resourceUrl)) {
     throw Object.assign(new Error('Resource URL must be HTTP(S) or a local secure upload URL.'), { statusCode: 400 });
   }
   const resources = Array.isArray(body.additionalResources) ? body.additionalResources.slice(0, 20).map(resource => ({
@@ -598,6 +659,57 @@ async function validateLessonPayload(body) {
   const published = booleanValue(body.isPublished === undefined ? 1 : body.isPublished);
   return { moduleId, title, description, videoUrl, resourceUrl, resourceName, resources, sortOrder, published };
 }
+
+router.post('/admin/materials', adminOnly, requireCsrf,
+  multipartUpload({ fieldName: 'file', textFieldName: null, maxBytes: 10 * 1024 * 1024 }),
+  async (request, response, next) => {
+    if (!request.upload || !['.pdf', '.txt'].includes(request.upload.extension)) {
+      return response.status(400).json({ status: 'error', message: 'Upload a PDF or TXT learning material.' });
+    }
+    let storedName;
+    let connection;
+    let transactionStarted = false;
+    try {
+      connection = await getConnectionPool().getConnection();
+      storedName = await storePrivateUpload(request.upload, 'media');
+      await connection.beginTransaction();
+      transactionStarted = true;
+      const [result] = await connection.execute(
+        `INSERT INTO academy_media
+          (original_name,stored_name,mime_type,file_size,category,is_private,uploaded_by)
+          VALUES(?,?,?,?, 'document',1,?)`,
+        [request.upload.originalName, storedName, request.upload.mimeType, request.upload.buffer.length, request.authUser.id]
+      );
+      await logCurriculumActivity(connection, request, 'material.uploaded', 'media', result.insertId, {
+        extension: request.upload.extension,
+        fileSize: request.upload.buffer.length
+      });
+      await connection.commit();
+      transactionStarted = false;
+      response.status(201).json({
+        status: 'ok',
+        id: result.insertId,
+        name: request.upload.originalName,
+        url: `/api/lms/materials/${result.insertId}`
+      });
+    } catch (error) {
+      if (transactionStarted) {
+        try {
+          await connection.rollback();
+        } catch (rollbackError) {
+          console.error('Could not roll back a learning material upload.', { code: rollbackError.code || 'unknown' });
+        }
+      }
+      if (storedName) {
+        try {
+          await removePrivateUpload(storedName, 'media');
+        } catch (cleanupError) {
+          console.error('Could not remove an unregistered learning material.', { code: cleanupError.code || 'unknown' });
+        }
+      }
+      next(error);
+    } finally { connection?.release(); }
+  });
 
 router.post('/admin/lessons', adminOnly, requireCsrf, async (request, response, next) => {
   const connection = await getConnectionPool().getConnection();

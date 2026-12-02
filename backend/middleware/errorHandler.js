@@ -26,7 +26,7 @@ function errorHandler(error, _request, response, _next) {
   if (status === 500) {
     console.error('Request failed.');
   } else {
-    console.warn('Database operation unavailable.');
+    console.warn('Database operation unavailable.', { code: error.code || 'unknown' });
   }
 
   response.status(status).json({

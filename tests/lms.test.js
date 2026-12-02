@@ -69,6 +69,23 @@ test('student LMS connects assignment attachments and profile picture controls t
   assert.match(script, /\/api\/lms\/profile\/picture/);
   assert.match(script, /student\.avatarUrl/);
   assert.match(css, /lms-real-profile-image/);
+  assert.match(script, /materials:'\/api\/lms\/materials'/);
+  assert.match(script, /href="#\/materials"/);
+});
+
+test('lesson material upload and download routes require authentication', async () => {
+  for (const [route, method] of [
+    ['/api/lms/materials', 'GET'],
+    ['/api/lms/materials/1', 'GET'],
+    ['/api/lms/admin/materials', 'POST']
+  ]) {
+    const response = await fetch(`${baseUrl}${route}`, { method });
+    assert.equal(response.status, 401, `${method} ${route} should require authentication`);
+    assert.deepEqual(await response.json(), {
+      status: 'error',
+      message: 'Authentication required.'
+    });
+  }
 });
 
 test('LMS API routes require authentication', async () => {

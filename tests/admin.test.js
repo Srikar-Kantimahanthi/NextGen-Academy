@@ -76,7 +76,13 @@ test('course administration exposes filters, analytics, safe archive, and curric
   assert.match(lms, /data-edit-lesson-form/);
   assert.match(lms, /\/api\/lms\/admin\/modules\/\$\{form\.dataset\.editModuleForm\}/);
   assert.match(lms, /\/api\/lms\/admin\/lessons\/\$\{lesson\.id\}/);
-  assert.doesNotMatch(lms, /data-delete-module|data-delete-lesson/);
+  assert.match(lms, /data-delete-module/);
+  assert.match(lms, /\/api\/lms\/admin\/modules\/\$\{button\.dataset\.deleteModule\}/);
+  assert.match(lms, /data-delete-lesson/);
+  assert.match(lms, /\/api\/lms\/admin\/lessons\/\$\{button\.dataset\.deleteLesson\}/);
+  assert.match(lms, /saved student progress\? This cannot be undone/);
+  assert.match(lms, /name="resourceFile" type="file"/);
+  assert.match(lms, /\/api\/lms\/admin\/materials/);
 });
 
 test('batch administration uses searchable filters and managed roster dialogs', async () => {
