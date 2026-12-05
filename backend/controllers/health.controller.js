@@ -9,10 +9,11 @@ function getBackendHealth(_request, response) {
 
 async function getDatabaseHealth(_request, response) {
   try {
-    await checkDatabaseConnection();
+    const databaseTarget = await checkDatabaseConnection();
     response.status(200).json({
       status: 'ok',
-      database: 'connected'
+      database: 'connected',
+      ...databaseTarget
     });
   } catch (error) {
     console.warn('MySQL health check did not connect.');

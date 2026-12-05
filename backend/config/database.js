@@ -44,8 +44,10 @@ function getConnectionPool() {
 
 async function checkDatabaseConnection() {
   const connectionPool = getConnectionPool();
-  await connectionPool.query('SELECT 1');
-  return true;
+  const [rows] = await connectionPool.query(
+    'SELECT DATABASE() AS database_name, @@hostname AS server_name, @@port AS server_port'
+  );
+  return rows[0];
 }
 
 async function closeDatabasePool() {
