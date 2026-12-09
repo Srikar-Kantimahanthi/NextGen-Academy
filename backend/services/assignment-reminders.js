@@ -1,4 +1,5 @@
 const { getConnectionPool } = require('../config/database');
+const { getMissingTableName } = require('../utils/mysql-error');
 
 async function runAssignmentReminderCycle(now = new Date()) {
   const stamp = new Date(now).toISOString().slice(0, 19).replace('T', ' ');
@@ -44,7 +45,14 @@ function startAssignmentReminderScheduler(intervalMs = 60_000) {
     if (running) return;
     running = true;
     try { await runAssignmentReminderCycle(); }
-    catch { console.error('Assignment reminder cycle failed.'); }
+    catch (error) {
+      const details = {
+        code: error && typeof error.code === 'string' ? error.code : 'unknown'
+      };
+      const missingTable = getMissingTableName(error);
+      if (missingTable) details.missingTable = missingTable;
+      console.error('Assignment reminder cycle failed.', details);
+    }
     finally { running = false; }
   };
   void tick();
