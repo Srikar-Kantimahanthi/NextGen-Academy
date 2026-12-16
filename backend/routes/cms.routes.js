@@ -261,12 +261,12 @@ router.post('/admin/:resource', adminOnly, cmsPermission, requireCsrf, async (re
       const connection = await getConnectionPool().getConnection();
       try {
         await connection.beginTransaction();
-        await connection.execute(
+        const [insertResult] = await connection.execute(
           `INSERT INTO ${definition.table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`, params
         );
-        await logCmsActivity(request, 'course.created', kind, result.insertId, connection, { publicationStatus: values.status, visible: Boolean(values.is_visible) });
+        await logCmsActivity(request, 'course.created', kind, insertResult.insertId, connection, { publicationStatus: values.status, visible: Boolean(values.is_visible) });
         await connection.commit();
-        return response.status(201).json({ status: 'ok', id: result.insertId });
+        return response.status(201).json({ status: 'ok', id: insertResult.insertId });
       } catch (error) {
         await connection.rollback();
         return handleRouteError(response, error, next);
