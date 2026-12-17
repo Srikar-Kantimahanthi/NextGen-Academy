@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
 :root {
   --navy: #101b33;
   --navy-2: #172746;
@@ -9,8 +11,8 @@
   --paper: #fff;
   --soft: #f5f7fb;
   --green: #2b8069;
-  --serif: "Manrope", "Segoe UI", Arial, sans-serif;
-  --sans: "DM Sans", "Segoe UI", Arial, sans-serif;
+  --serif: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --shadow: 0 16px 48px rgb(22 43 79 / 9%);
 }
 
@@ -412,8 +414,61 @@ img { display: block; max-width: 100%; }
   .cms-banner-card { gap: 11px; padding: 13px; }
   .cms-banner-card>img { width: 70px; height: 65px; flex-basis: 70px; }
   .cms-banner-card h2 { font-size: 16px; }
-  .cms-banner-card p,.cms-public-section p { font-size: 12px; }
+  .cms-banner-card p,.cms-public-section p { font-size: 13px; }
   .cms-public-section { grid-template-columns: 1fr; gap: 16px; padding: 15px; }
   .cms-public-section:nth-child(even)>img { order: 0; }
   .cms-public-section h2 { font-size: 18px; }
+}
+
+/* --- UI/UX, Typography, Image Symmetry & Subtle Animations --- */
+body { font-size: 15px; line-height: 1.65; }
+.main-nav>a, .nav-dropdown>button { font-size: 13px; font-weight: 600; }
+.button { font-size: 13px; min-height: 44px; padding: 0 18px; border-radius: 8px; }
+.button:active { transform: translateY(0); }
+
+.course-card, .trainer-card, .blog-card, .placement-card, .testimonial-card, .batch-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+.course-card:hover, .trainer-card:hover, .blog-card:hover, .placement-card:hover, .batch-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 38px rgb(16 27 51 / 10%);
+}
+.course-image, .blog-image {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: center;
+}
+.trainer-image {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  object-position: top center;
+}
+.card-body, .course-body, .trainer-body, .blog-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.card-footer, .course-actions, .blog-footer {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+@keyframes ngaFadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hero, .section-head { animation: ngaFadeUp .45s ease both; }
+
+@media (max-width: 768px) {
+  .site-header { padding-inline: 16px; gap: 12px; }
+  .hero { padding-block: 36px; }
+}
+@media (max-width: 390px) {
+  .button { width: 100%; justify-content: center; }
+  .header-actions .button { width: auto; min-height: 40px; padding: 0 12px; font-size: 12px; }
 }

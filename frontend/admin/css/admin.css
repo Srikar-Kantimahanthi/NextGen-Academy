@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
 :root {
   --admin-navy: #101b33;
   --admin-navy-soft: #1b2b4a;
@@ -14,12 +16,13 @@
   --admin-shadow: 0 12px 35px rgb(23 39 70 / 7%);
   --admin-sidebar-width: 258px;
   --admin-sidebar-collapsed: 78px;
+  --admin-font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color-scheme: light;
 }
 
 * { box-sizing: border-box; }
 html { min-width: 320px; overflow-x: clip; scroll-behavior: smooth; }
-body { margin: 0; background: var(--admin-bg); color: var(--admin-ink); font-family: "DM Sans","Segoe UI",Arial,sans-serif; font-size: 13px; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--admin-bg); color: var(--admin-ink); font-family: var(--admin-font); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
 button,input,textarea,select { color: inherit; font: inherit; }
 button,a { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
@@ -750,4 +753,23 @@ dialog[data-account-dialog]::backdrop { background: rgb(13 23 43 / 55%); backdro
   .enquiry-timeline-entry time { width: 100%; margin-left: 0; }
 }
 @media(max-width:980px){.admin-lms-grid{grid-template-columns:1fr}}
+
+/* --- Admin UI/UX, Typography, Table Responsiveness & Subtle Transitions --- */
+.admin-card, .stat-card, .panel-card {
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.stat-card:hover { transform: translateY(-2px); box-shadow: 0 14px 32px rgb(16 27 51 / 8%); }
+.admin-button, .sidebar-link { transition: background .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease; }
+.table-wrap, .admin-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (max-width: 768px) {
+  .admin-topbar { padding-inline: 14px; }
+  .admin-content { padding: 16px 14px; }
+  .admin-button { min-height: 42px; }
+}
+@media (max-width: 390px) {
+  .admin-content { padding: 12px 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
 @media(max-width:760px){.admin-lms-shell{margin:10px 0;padding:12px}.admin-lms-lesson{flex-direction:column}.admin-lms-lesson>.admin-button{width:100%}.admin-lms-form-actions{align-items:stretch;flex-direction:column}.admin-lms-form-actions .admin-button{width:100%}.admin-lms-error{align-items:stretch;flex-direction:column}}
