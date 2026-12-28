@@ -27,6 +27,8 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[character]);
   const findCourse = id => courses.find(course => course.id === id);
+  const normalizePhone = value => String(value || '').replace(/[\s()-]/g, '');
+  const isValidIndianPhone = value => /^(?:\+?91)?[6-9][0-9]{9}$/.test(normalizePhone(value));
   const defaultCourseImage = '/assets/images/course-default.svg';
   const image = (path, alt, className = '', fallback = '') => `<img class="${className}" src="${escapeHtml(path || fallback)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"${fallback ? ` onerror="this.onerror=null;this.src='${fallback}'"` : ''}>`;
   const emptyState = (message = 'Coming soon. Please check back for updates.') => `<p class="empty-results content-empty">${escapeHtml(message)}</p>`;
@@ -251,7 +253,7 @@
       <div class="form-grid">
         <div class="form-field"><label for="enquiry-name">Your name *</label><input id="enquiry-name" name="name" autocomplete="name" required minlength="2" placeholder="e.g. Ananya Rao"></div>
         <div class="form-field"><label for="enquiry-email">Email address *</label><input id="enquiry-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>
-        <div class="form-field"><label for="enquiry-phone">Phone number *</label><input id="enquiry-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" pattern="(?:\\+?91[\\s-]?)?[6-9][0-9]{4}[\\s-]?[0-9]{5}" title="Enter a valid 10-digit Indian mobile number, optionally with +91." required placeholder="+91 98765 43210"></div>
+        <div class="form-field"><label for="enquiry-phone">Phone number *</label><input id="enquiry-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" title="Enter a valid 10-digit Indian mobile number, optionally with +91." required placeholder="+91 98765 43210"></div>
         <div class="form-field"><label for="enquiry-subject">Subject</label><input id="enquiry-subject" name="subject" maxlength="160" placeholder="How can we help?"></div>
         <div class="form-trap" aria-hidden="true"><label for="enquiry-website">Leave this field empty</label><input id="enquiry-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
         ${courseOptions ? `<div class="form-field"><label for="enquiry-course">Course of interest</label><select id="enquiry-course" name="course"><option value="">Choose a course</option>${courses.map(course => `<option value="${escapeHtml(course.id)}">${escapeHtml(course.title)}</option>`).join('')}</select></div>` : ''}
@@ -370,7 +372,7 @@
     const id = new URLSearchParams(location.search).get('course') || courses[0]?.id;
     const course = findCourse(id);
     if (!course) return `${pageBanner('Course information','Course not found','This course link may be out of date. Browse the sample course catalogue to find another learning path.')}<section class="section"><div class="wrap"><a class="button button-primary" href="/courses.html">Browse courses</a></div></section>`;
-    const trainer = trainers.find(person => person.name === course.trainer) || trainers.find(person => person && person.name);
+    const trainer = trainers.find(person => person && person.name && course.trainer && person.name === course.trainer);
     const related = courses.filter(item => item.id !== course.id).slice(0,3);
     return `    <section class="course-detail-hero"><div class="wrap course-detail-grid"><div><p class="eyebrow">${escapeHtml(course.category)} · COURSE</p><h1>${escapeHtml(course.title)}</h1><p>${escapeHtml(course.overview)}</p><div class="detail-facts"><span>${escapeHtml(course.duration)}</span><span>${escapeHtml(course.level)}</span><span>${(course.mode || []).map(escapeHtml).join(' · ')}</span></div><a class="button button-primary" href="/contact.html?course=${encodeURIComponent(course.id)}#contact-form">Enquire about this course <span aria-hidden="true">↗</span></a></div>${image(course.image,`${course.title} learning illustration`,'',defaultCourseImage)}</div></section>
       <section class="section"><div class="wrap detail-layout"><div class="detail-content">
@@ -411,7 +413,7 @@
 
   function testimonialsPage() {
     return `${pageBanner('Words from the learning journey','Progress looks <span>different for everyone.</span>','A collection of example learner reflections for the NextGen Academy public-site demo. These are fictional reviews, not verified student testimonials.')}
-      <section class="section"><div class="wrap"><p class="review-note">All ratings, names, photos and reviews below are demonstration content; they are not endorsements.</p><div class="testimonial-grid">${testimonials.map(review=>`<div class="reveal">${testimonialCard(review)}<p class="demo-disclaimer">${escapeHtml(getCourseName(review.courseId))} · fictional review</p></div>`).join('')}</div></div></section>
+      <section class="section"><div class="wrap">${testimonials.length ? `<p class="review-note">All ratings, names, photos and reviews below are demonstration content; they are not endorsements.</p><div class="testimonial-grid">${testimonials.map(review=>`<div class="reveal">${testimonialCard(review)}<p class="demo-disclaimer">${escapeHtml(getCourseName(review.courseId))} · fictional review</p></div>`).join('')}</div>` : emptyState('Coming soon. Learner reviews will appear here.')}</div></section>
       ${ctaBand('What would you like to learn?','Explore the sample courses or ask us a question.')}`;
   }
 
@@ -550,10 +552,14 @@
       globalInteractionsInitialized = true;
     }
     document.querySelectorAll('[data-enquiry-form]').forEach(form=>{
+      const phoneInput = form.elements.phone;
+      const validatePhone = () => phoneInput.setCustomValidity(isValidIndianPhone(phoneInput.value) ? '' : 'Enter a valid 10-digit Indian mobile number, optionally with +91.');
+      phoneInput.addEventListener('input', validatePhone);
       form.addEventListener('submit',async event=>{
         event.preventDefault();
         const success=form.querySelector('.form-success');
         success.textContent='';
+        validatePhone();
         if (!form.reportValidity()) {
           form.querySelector(':invalid')?.focus();
           return;
@@ -563,8 +569,7 @@
         button.disabled=true;
         try {
           const selectedCourse=courseSelect?.selectedOptions[0];
-          const phoneDigits=form.elements.phone.value.replace(/\D/g,'');
-          const response=await fetch('/api/public/enquiries',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({name:form.elements.name.value,email:form.elements.email.value,phone:phoneDigits.length===12?`+${phoneDigits}`:phoneDigits,subject:form.elements.subject.value,course:selectedCourse?.value||'',courseTitle:selectedCourse?.textContent||'',message:form.elements.message.value,website:form.elements.website.value})});
+          const response=await fetch('/api/public/enquiries',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({name:form.elements.name.value,email:form.elements.email.value,phone:normalizePhone(form.elements.phone.value),subject:form.elements.subject.value,course:selectedCourse?.value||'',courseTitle:selectedCourse?.textContent||'',message:form.elements.message.value,website:form.elements.website.value})});
           const result=await response.json().catch(()=>({}));
           if(!response.ok)throw new Error(result.message||'Your enquiry could not be sent. Please try again.');
           success.textContent='Thank you. Your enquiry has been received.';
