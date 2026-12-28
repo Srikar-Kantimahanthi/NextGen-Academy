@@ -1,0 +1,5 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-labelledby="title desc">
+<title id="title">NextGen Academy course illustration</title><desc id="desc">Abstract blue learning shapes and a book motif.</desc>
+<rect width="800" height="500" fill="#eef3ff"/><circle cx="640" cy="110" r="92" fill="#dbe6ff"/><circle cx="135" cy="400" r="125" fill="#e2f4f3"/>
+<rect x="235" y="115" width="330" height="270" rx="24" fill="#fff" stroke="#d7e2f6" stroke-width="5"/><path d="M400 190c-54-34-105-26-130-10v132c28-16 79-24 130 10 51-34 102-26 130-10V180c-25-16-76-24-130 10Z" fill="#5378d8"/><path d="M400 190v132" stroke="#fff" stroke-width="8"/><path d="M300 220h60m-60 30h60m80-30h60m-60 30h60" stroke="#dce6ff" stroke-width="8" stroke-linecap="round"/><path d="M315 360h170" stroke="#9eb4e7" stroke-width="12" stroke-linecap="round"/>
+</svg>

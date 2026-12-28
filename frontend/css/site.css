@@ -396,6 +396,8 @@ img { display: block; max-width: 100%; }
   .reveal { opacity: 1; transform: none; }
 }
 .site-loading,.cms-content-notice { width: min(1120px,calc(100% - 36px)); margin: 20px auto; padding: 12px 15px; border: 1px solid #dbe7fb; border-radius: 6px; background: #f1f6ff; color: #536b8e; font-size: 13px; line-height: 1.6; }
+.content-empty { display: block; width: 100%; margin: 0; padding: 22px; text-align: center; }
+.form-trap { position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important; overflow: hidden !important; clip: rect(0,0,0,0) !important; white-space: nowrap !important; border: 0 !important; }
 .cms-banner-strip { width: min(1120px,calc(100% - 36px)); display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,320px),1fr)); gap: 16px; margin: 28px auto; }
 .cms-banner-card { display: flex; align-items: center; gap: 16px; min-width: 0; padding: 20px; border: 1px solid #e6ebf2; border-radius: 9px; background: #fff; box-shadow: 0 8px 24px rgb(23 39 70 / 5%); }
 .cms-banner-card>img { width: 96px; height: 82px; flex: 0 0 96px; border-radius: 6px; object-fit: cover; }

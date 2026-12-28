@@ -21,15 +21,21 @@
   let carouselIndex = 0;
   let blogQuery = '';
   let blogCategory = '';
+  let globalInteractionsInitialized = false;
 
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   })[character]);
   const findCourse = id => courses.find(course => course.id === id);
-  const image = (path, alt, className = '') => `<img class="${className}" src="${escapeHtml(path)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async">`;
-  const formatDate = date => new Intl.DateTimeFormat('en-IN', {
-    day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
-  }).format(new Date(`${date}T00:00:00Z`));
+  const defaultCourseImage = '/assets/images/course-default.svg';
+  const image = (path, alt, className = '', fallback = '') => `<img class="${className}" src="${escapeHtml(path || fallback)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"${fallback ? ` onerror="this.onerror=null;this.src='${fallback}'"` : ''}>`;
+  const emptyState = (message = 'Coming soon. Please check back for updates.') => `<p class="empty-results content-empty">${escapeHtml(message)}</p>`;
+  const formatDate = date => {
+    const parsed = new Date(`${date || ''}T00:00:00Z`);
+    return Number.isNaN(parsed.getTime()) ? 'Date to be announced' : new Intl.DateTimeFormat('en-IN', {
+      day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
+    }).format(parsed);
+  };
   const detailLink = id => `/course-details.html?course=${encodeURIComponent(id)}`;
   const articleLink = id => `/blog-details.html?article=${encodeURIComponent(id)}`;
   const getCourseName = id => findCourse(id)?.title || 'Technology programme';
@@ -203,8 +209,8 @@
 
   function courseCard(course) {
     return `<article class="course-card reveal">
-      <a class="course-image" href="${detailLink(course.id)}" tabindex="-1" aria-hidden="true">${image(course.image, `${course.title} course illustration`)}<span class="course-tag">${escapeHtml(course.category)}</span></a>
-      <div class="course-body"><div class="course-meta"><span>${escapeHtml(course.level)}</span><span>${course.mode.length} learning modes</span></div>
+      <a class="course-image" href="${detailLink(course.id)}" tabindex="-1" aria-hidden="true">${image(course.image, `${course.title} course illustration`, '', defaultCourseImage)}<span class="course-tag">${escapeHtml(course.category)}</span></a>
+      <div class="course-body"><div class="course-meta"><span>${escapeHtml(course.level)}</span><span>${(course.mode || []).length} ${(course.mode || []).length === 1 ? 'learning mode' : 'learning modes'}</span></div>
         <h3><a href="${detailLink(course.id)}">${escapeHtml(course.title)}</a></h3><p>${escapeHtml(course.short)}</p>
         <div class="course-footer"><span class="course-duration">${escapeHtml(course.duration)} · instructor-led</span><a class="button button-outline" href="${detailLink(course.id)}">View details <span aria-hidden="true">↗</span></a></div>
       </div>
@@ -245,8 +251,9 @@
       <div class="form-grid">
         <div class="form-field"><label for="enquiry-name">Your name *</label><input id="enquiry-name" name="name" autocomplete="name" required minlength="2" placeholder="e.g. Ananya Rao"></div>
         <div class="form-field"><label for="enquiry-email">Email address *</label><input id="enquiry-email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"></div>
-        <div class="form-field"><label for="enquiry-phone">Phone number *</label><input id="enquiry-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" pattern="\\+?[0-9]{10,13}" required placeholder="+919876543210"></div>
+        <div class="form-field"><label for="enquiry-phone">Phone number *</label><input id="enquiry-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" pattern="(?:\\+?91[\\s-]?)?[6-9][0-9]{4}[\\s-]?[0-9]{5}" title="Enter a valid 10-digit Indian mobile number, optionally with +91." required placeholder="+91 98765 43210"></div>
         <div class="form-field"><label for="enquiry-subject">Subject</label><input id="enquiry-subject" name="subject" maxlength="160" placeholder="How can we help?"></div>
+        <div class="form-trap" aria-hidden="true"><label for="enquiry-website">Leave this field empty</label><input id="enquiry-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
         ${courseOptions ? `<div class="form-field"><label for="enquiry-course">Course of interest</label><select id="enquiry-course" name="course"><option value="">Choose a course</option>${courses.map(course => `<option value="${escapeHtml(course.id)}">${escapeHtml(course.title)}</option>`).join('')}</select></div>` : ''}
         <div class="form-field full"><label for="enquiry-message">Message *</label><textarea id="enquiry-message" name="message" minlength="10" maxlength="5000" placeholder="Tell us what you would like to learn." required></textarea></div>
         <div class="form-field full"><button class="button button-primary" type="submit">Send enquiry <span aria-hidden="true">↗</span></button></div>
@@ -297,21 +304,21 @@
         <div class="mode-grid"><article class="mode-card reveal"><span>01 · LIVE GUIDANCE</span><h3>Online learning</h3><p>Join instructor-led live sessions, collaborate remotely and revisit guided notes between classes.</p></article><article class="mode-card reveal"><span>02 · LEARN TOGETHER</span><h3>Classroom learning</h3><p>Practise in person with trainers and peers in the Bengaluru classroom. Locations are subject to confirmation.</p></article><article class="mode-card reveal"><span>03 · FOR TEAMS</span><h3>Corporate training</h3><p>Discuss a tailored team programme covering outcomes, cohort size and delivery with the academy.</p></article></div>
       </div></section>
       <section class="section section-soft"><div class="wrap"><div class="section-heading left"><div><p class="eyebrow">Meet your mentors</p><h2>Learn from people who build</h2></div><a class="button-link" href="/trainers.html">Meet all trainers <span aria-hidden="true">→</span></a></div>
-        <div class="trainer-grid">${trainers.slice(0,4).map(trainerCard).join('')}</div>
+        ${trainers.length ? `<div class="trainer-grid">${trainers.slice(0,4).map(trainerCard).join('')}</div>` : emptyState()}
       </div></section>
       <section class="section"><div class="wrap"><div class="section-heading left"><div><p class="eyebrow">Plan your next step</p><h2>Upcoming learning cohorts</h2></div><p>Sample schedules to help you explore. Dates and seats must be confirmed before enrolment.</p></div>
-        <div class="batch-grid">${batches.slice(0,3).map(batchCard).join('')}</div><div class="section-action"><a class="button button-outline" href="/batches.html">See all sample batches <span aria-hidden="true">↗</span></a></div>
+        ${batches.length ? `<div class="batch-grid">${batches.slice(0,3).map(batchCard).join('')}</div><div class="section-action"><a class="button button-outline" href="/batches.html">See all sample batches <span aria-hidden="true">↗</span></a></div>` : emptyState()}
       </div></section>
       <section class="section section-soft"><div class="wrap"><div class="section-heading left"><div><p class="eyebrow">Careers, with care</p><h2>Prepare with purpose</h2></div><p>Career guidance can help make your next steps clearer. It cannot guarantee an interview, offer or placement.</p></div>
-        <div class="story-grid">${placementStories.slice(0,3).map(storyCard).join('')}</div><p class="demo-disclaimer">Learner stories are fictional demonstrations. No placements, salaries or employer relationships are claimed.</p>
+        ${placementStories.length ? `<div class="story-grid">${placementStories.slice(0,3).map(storyCard).join('')}</div><p class="demo-disclaimer">Learner stories are fictional demonstrations. No placements, salaries or employer relationships are claimed.</p>` : emptyState()}
         <div class="section-action"><a class="button-link" href="/placements.html">Explore career support <span aria-hidden="true">→</span></a></div>
       </div></section>
-      <section class="section"><div class="wrap"><div class="section-heading"><p class="eyebrow">A learner’s perspective</p><h2>Learning, in their words</h2><p>Example review copy for the site preview. These are not verified student testimonials.</p></div>
+      ${testimonials.length ? `<section class="section"><div class="wrap"><div class="section-heading"><p class="eyebrow">A learner’s perspective</p><h2>Learning, in their words</h2><p>Example review copy for the site preview. These are not verified student testimonials.</p></div>
         <div class="testimonial-track-wrap"><div class="testimonial-track" id="testimonial-track">${testimonials.map(review => `<div class="testimonial-slide">${testimonialCard(review)}</div>`).join('')}</div></div>
         <div class="carousel-controls"><button type="button" data-carousel="-1" aria-label="Previous reviews">←</button><button type="button" data-carousel="1" aria-label="Next reviews">→</button></div><p class="demo-disclaimer">Demonstration testimonials — not real or verified reviews.</p>
-      </div></section>
+      </div></section>` : `<section class="section"><div class="wrap">${emptyState()}</div></section>`}
       <section class="section section-soft"><div class="wrap"><div class="section-heading left"><div><p class="eyebrow">Ideas for your journey</p><h2>Notes from the learning desk</h2></div><a class="button-link" href="/blog.html">Visit the blog <span aria-hidden="true">→</span></a></div>
-        <div class="blog-grid">${featuredBlogs.map(blogCard).join('')}</div>
+        ${featuredBlogs.length ? `<div class="blog-grid">${featuredBlogs.map(blogCard).join('')}</div>` : emptyState('Coming soon. New learning guides are on the way.')}
       </div></section>
       <section class="cta-band"><div class="wrap cta-band-inner"><div><h2>Curious about a course?</h2><p>Tell us what you’re exploring. We’ll help you find the next conversation.</p></div><a class="button button-white" href="/contact.html#contact-form">Talk to the academy <span aria-hidden="true">↗</span></a></div></section>
       <section class="section" id="home-enquiry"><div class="wrap split-section"><div class="split-copy"><p class="eyebrow">Start a conversation</p><h2>Your next chapter starts with a question.</h2><p>Tell us what you are curious about and the academy team can follow up.</p><ul class="check-list"><li>Compare course topics and schedules</li><li>Ask about learning modes and prerequisites</li><li>Explore a learning path that feels right</li></ul></div>${enquiryForm(true)}</div></section>`;
@@ -363,9 +370,9 @@
     const id = new URLSearchParams(location.search).get('course') || courses[0]?.id;
     const course = findCourse(id);
     if (!course) return `${pageBanner('Course information','Course not found','This course link may be out of date. Browse the sample course catalogue to find another learning path.')}<section class="section"><div class="wrap"><a class="button button-primary" href="/courses.html">Browse courses</a></div></section>`;
-    const trainer = trainers.find(person => person.name === course.trainer) || trainers[0];
+    const trainer = trainers.find(person => person.name === course.trainer) || trainers.find(person => person && person.name);
     const related = courses.filter(item => item.id !== course.id).slice(0,3);
-    return `    <section class="course-detail-hero"><div class="wrap course-detail-grid"><div><p class="eyebrow">${escapeHtml(course.category)} · COURSE</p><h1>${escapeHtml(course.title)}</h1><p>${escapeHtml(course.overview)}</p><div class="detail-facts"><span>${escapeHtml(course.duration)}</span><span>${escapeHtml(course.level)}</span><span>${(course.mode || []).map(escapeHtml).join(' · ')}</span></div><a class="button button-primary" href="/contact.html?course=${encodeURIComponent(course.id)}#contact-form">Enquire about this course <span aria-hidden="true">↗</span></a></div>${image(course.image,`${course.title} learning illustration`)}</div></section>
+    return `    <section class="course-detail-hero"><div class="wrap course-detail-grid"><div><p class="eyebrow">${escapeHtml(course.category)} · COURSE</p><h1>${escapeHtml(course.title)}</h1><p>${escapeHtml(course.overview)}</p><div class="detail-facts"><span>${escapeHtml(course.duration)}</span><span>${escapeHtml(course.level)}</span><span>${(course.mode || []).map(escapeHtml).join(' · ')}</span></div><a class="button button-primary" href="/contact.html?course=${encodeURIComponent(course.id)}#contact-form">Enquire about this course <span aria-hidden="true">↗</span></a></div>${image(course.image,`${course.title} learning illustration`,'',defaultCourseImage)}</div></section>
       <section class="section"><div class="wrap detail-layout"><div class="detail-content">
         <section><p class="eyebrow">THE PROGRAMME</p><h2>Course overview</h2><p>${escapeHtml(course.overview)}</p><p>Duration, fees, schedule, training mode and curriculum shown on this page are sample information for the website demonstration. Confirm actual programme details before enrolment.</p></section>
         ${(course.outcomes || []).length ? `<section class="section-subsection"><p class="eyebrow">WHAT YOU’LL LEARN</p><h2>Learning outcomes</h2><ul class="check-list">${course.outcomes.map(outcome=>`<li>${escapeHtml(outcome)}</li>`).join('')}</ul></section>` : ''}
@@ -373,18 +380,18 @@
         <section class="section-subsection"><p class="eyebrow">GETTING STARTED</p><h2>Prerequisites</h2><p>${escapeHtml(course.prerequisites)}</p></section>
         ${(course.faqs || []).length ? `<section class="section-subsection"><p class="eyebrow">GOOD TO KNOW</p><h2>Frequently asked questions</h2><div class="faq-list">${course.faqs.map(faq=>`<details><summary>${escapeHtml(faq.q)}</summary><p>${escapeHtml(faq.a)}</p></details>`).join('')}</div></section>` : ''}
       </div><aside class="detail-sidebar"><p class="eyebrow">SAMPLE COURSE SUMMARY</p><h3>${escapeHtml(course.title)}</h3><div class="batch-details"><span>Duration <strong>${escapeHtml(course.duration)}</strong></span><span>Experience <strong>${escapeHtml(course.level)}</strong></span><span>Training <strong>${course.mode.map(escapeHtml).join(' / ')}</strong></span><span>Indicative fee <strong>${escapeHtml(course.fee)}*</strong></span></div><p class="form-disclaimer">*Illustrative sample fee, not an offer. Confirm current fees, taxes and training details with the academy.</p>
-        <div class="trainer-mini">${image(trainer.image,`Illustrated profile of ${trainer.name}`)}<div><strong>${escapeHtml(trainer.name)}</strong><span>${escapeHtml(trainer.specialty)}</span></div></div><a class="button button-primary" href="/contact.html?course=${encodeURIComponent(course.id)}#contact-form">Request course information</a></aside></div></section>
+        ${trainer ? `<div class="trainer-mini">${image(trainer.image,`Illustrated profile of ${trainer.name}`)}<div><strong>${escapeHtml(trainer.name)}</strong><span>${escapeHtml(trainer.specialty)}</span></div></div>` : ''}<a class="button button-primary" href="/contact.html?course=${encodeURIComponent(course.id)}#contact-form">Request course information</a></aside></div></section>
       <section class="section section-soft"><div class="wrap"><div class="section-heading"><p class="eyebrow">Keep exploring</p><h2>Related learning paths</h2></div><div class="course-grid">${related.map(courseCard).join('')}</div></div></section>`;
   }
 
   function trainersPage() {
     return `${pageBanner('Meet the people who teach','Learn with <span>experienced guides.</span>','Meet the fictional sample faculty behind the NextGen Academy course catalogue. Profiles, experience and certifications are representative examples, not verified biographies.')}
-      <section class="section"><div class="wrap"><div class="trainer-grid">${trainers.map(trainerCard).join('')}</div><p class="demo-disclaimer">All trainer names, profiles and certifications are illustrative demonstration content.</p></div></section>${ctaBand('Looking for a particular skill?','Explore the courses and see the sample faculty matched with each pathway.')}`;
+      <section class="section"><div class="wrap">${trainers.length ? `<div class="trainer-grid">${trainers.map(trainerCard).join('')}</div><p class="demo-disclaimer">All trainer names, profiles and certifications are illustrative demonstration content.</p>` : emptyState()}</div></section>${ctaBand('Looking for a particular skill?','Explore the courses and see the sample faculty matched with each pathway.')}`;
   }
 
   function batchesPage() {
     return `${pageBanner('Find a learning schedule','A time to <span>begin.</span>','Browse sample upcoming cohorts with illustrative schedules. Dates, training locations, availability and tuition must be confirmed with the academy.')}
-      <section class="section"><div class="wrap"><div class="batch-grid">${batches.map(batchCard).join('')}</div><p class="demo-disclaimer">Sample cohort dates and availability for demonstration only. No enrolment is being accepted on this page.</p></div></section>
+      <section class="section"><div class="wrap">${batches.length ? `<div class="batch-grid">${batches.map(batchCard).join('')}</div><p class="demo-disclaimer">Sample cohort dates and availability for demonstration only. No enrolment is being accepted on this page.</p>` : emptyState()}</div></section>
       <section class="section section-soft"><div class="wrap split-section"><div class="split-copy"><p class="eyebrow">Planning as a team?</p><h2>Bring learning to your team</h2><p>We can discuss a sample corporate learning plan around a team’s goals, experience levels and schedule. Programme availability is not yet confirmed.</p><ul class="check-list"><li>Topics aligned to your team’s learning goals</li><li>Online or classroom format conversations</li><li>Scoped learning sessions and practice exercises</li></ul><a class="button button-primary" href="/contact.html#contact-form">Ask about team training</a></div><div class="split-art">${image('/assets/images/hero-classroom.svg','Illustration of a small technology team learning together')}</div></div></section>`;
   }
 
@@ -397,7 +404,7 @@
       <section class="section"><div class="wrap"><div class="stories-note"><strong>Demonstration content:</strong> The stories and example indicators below are fictional placeholders. They are not verified student outcomes, placement rates, employer partnerships or salary claims.</div>
         <div class="story-metrics"><article class="story-metric"><strong>Portfolio</strong><span>sample project guidance</span></article><article class="story-metric"><strong>Practice</strong><span>sample interview preparation</span></article><article class="story-metric"><strong>Next steps</strong><span>individual career conversations</span></article></div>
       </div></section>
-      <section class="section section-soft"><div class="wrap"><div class="section-heading"><p class="eyebrow">Illustrative learner stories</p><h2>Learning journeys, in progress</h2><p>Fictional sample profiles show how a learner might describe a practice project or a career preparation experience.</p></div><div class="story-grid">${placementStories.map(storyCard).join('')}</div><p class="demo-disclaimer">Names, roles, profiles and learner quotes are created for this demo. No employer endorsement or hiring result is implied.</p></div></section>
+      <section class="section section-soft"><div class="wrap"><div class="section-heading"><p class="eyebrow">Illustrative learner stories</p><h2>Learning journeys, in progress</h2><p>Fictional sample profiles show how a learner might describe a practice project or a career preparation experience.</p></div>${placementStories.length ? `<div class="story-grid">${placementStories.map(storyCard).join('')}</div><p class="demo-disclaimer">Names, roles, profiles and learner quotes are created for this demo. No employer endorsement or hiring result is implied.</p>` : emptyState()}</div></section>
       <section class="section"><div class="wrap"><div class="section-heading"><p class="eyebrow">Support for the journey</p><h2>Prepare, practise, reflect</h2></div><div class="why-grid">${[['A portfolio with a story','Learn to describe the problem, decisions and trade-offs behind a project.'],['Interview practice','Use structured practice to communicate your approach and ask thoughtful questions.'],['Career conversations','Explore next steps based on your interests, existing skills and goals.'],['Resume feedback','Get guidance on presenting relevant skills honestly and clearly.'],['Professional habits','Practise collaboration, documentation and asking for feedback.'],['No promises, just support','Career guidance can support a search; hiring decisions belong to employers.']].map(([title,copy])=>`<article class="why-card reveal"><span class="why-icon" aria-hidden="true">↗</span><h3>${title}</h3><p>${copy}</p></article>`).join('')}</div></div></section>
       ${ctaBand('Let’s talk about your goals','Share what you want to learn and explore a practical next step.')}`;
   }
@@ -410,6 +417,7 @@
 
   function blogPage() {
     const categories = [...new Set(blogs.map(blog=>blog.category))];
+    if (!blogs.length) return `${pageBanner('Ideas for your learning journey','The learning <span>desk.</span>','Practical notes on technology, learning habits and early career growth from our sample editorial team.')}<section class="section"><div class="wrap">${emptyState('Coming soon. New learning guides are on the way.')}</div></section>`;
     return `${pageBanner('Ideas for your learning journey','The learning <span>desk.</span>','Practical notes on technology, learning habits and early career growth from our sample editorial team.')}
       <section class="section"><div class="wrap">
         <article class="featured-blog reveal"><a class="featured-blog-image" href="${articleLink(blogs[0].id)}" tabindex="-1" aria-hidden="true">${image(blogs[0].image,blogs[0].title)}</a><div class="featured-blog-copy"><span class="tag-label">FEATURED · ${escapeHtml(blogs[0].category)}</span><h3>${escapeHtml(blogs[0].title)}</h3><p>${escapeHtml(blogs[0].excerpt)}</p><div class="blog-meta"><span>${formatDate(blogs[0].date)}</span><span>${escapeHtml(blogs[0].readTime)}</span><span>${escapeHtml(blogs[0].author)}</span></div><a class="button-link" href="${articleLink(blogs[0].id)}">Read the article <span aria-hidden="true">→</span></a></div></article>
@@ -524,20 +532,23 @@
       renderBlogs();
     }
     updateCarousel();
-    window.addEventListener('resize',updateCarousel,{passive:true});
-    document.addEventListener('click',event=>{
-      const carouselButton=event.target.closest('[data-carousel]');
-      if (carouselButton) {
-        const maxIndex=Math.max(0,testimonials.length-currentCarouselVisible());
-        carouselIndex=(carouselIndex+Number(carouselButton.dataset.carousel)+maxIndex+1)%(maxIndex+1);
-        updateCarousel();
-      }
-      const notReady=event.target.closest('[data-not-ready]');
-      if (notReady) {
-        event.preventDefault();
-        showToast(notReady.dataset.notReady);
-      }
-    });
+    if (!globalInteractionsInitialized) {
+      window.addEventListener('resize',updateCarousel,{passive:true});
+      document.addEventListener('click',event=>{
+        const carouselButton=event.target.closest('[data-carousel]');
+        if (carouselButton) {
+          const maxIndex=Math.max(0,testimonials.length-currentCarouselVisible());
+          carouselIndex=(carouselIndex+Number(carouselButton.dataset.carousel)+maxIndex+1)%(maxIndex+1);
+          updateCarousel();
+        }
+        const notReady=event.target.closest('[data-not-ready]');
+        if (notReady) {
+          event.preventDefault();
+          showToast(notReady.dataset.notReady);
+        }
+      });
+      globalInteractionsInitialized = true;
+    }
     document.querySelectorAll('[data-enquiry-form]').forEach(form=>{
       form.addEventListener('submit',async event=>{
         event.preventDefault();
@@ -552,12 +563,13 @@
         button.disabled=true;
         try {
           const selectedCourse=courseSelect?.selectedOptions[0];
-          const response=await fetch('/api/public/enquiries',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({name:form.elements.name.value,email:form.elements.email.value,phone:form.elements.phone.value,subject:form.elements.subject.value,course:selectedCourse?.value||'',courseTitle:selectedCourse?.textContent||'',message:form.elements.message.value})});
+          const phoneDigits=form.elements.phone.value.replace(/\D/g,'');
+          const response=await fetch('/api/public/enquiries',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({name:form.elements.name.value,email:form.elements.email.value,phone:phoneDigits.length===12?`+${phoneDigits}`:phoneDigits,subject:form.elements.subject.value,course:selectedCourse?.value||'',courseTitle:selectedCourse?.textContent||'',message:form.elements.message.value,website:form.elements.website.value})});
           const result=await response.json().catch(()=>({}));
           if(!response.ok)throw new Error(result.message||'Your enquiry could not be sent. Please try again.');
           success.textContent='Thank you. Your enquiry has been received.';
           form.reset();
-        } catch(error) { success.textContent=error.message; }
+        } catch(error) { console.error('Public enquiry submission failed:', error); success.textContent='Your enquiry could not be sent. Please try again in a moment.'; }
         finally { button.disabled=false; }
       });
     });
@@ -618,13 +630,16 @@
       fetchCms('/api/public/content/testimonials'), fetchCms('/api/public/content/blogs'),
       fetchCms('/api/public/content/placements'), fetchCms('/api/public/content/announcements')
     ]);
-    if (liveContent[0].status === 'fulfilled' && liveContent[0].value) trainers = liveContent[0].value.items.map(item => ({id:item.slug,name:item.name,image:item.image_url,specialty:item.designation,bio:item.biography,experience:item.experience,skills:Array.isArray(item.expertise)?item.expertise:[],certifications:item.qualifications}));
-    if (liveContent[1].status === 'fulfilled' && liveContent[1].value) batches = liveContent[1].value.items.map(item => ({id:String(item.id),courseId:item.course_slug,start:String(item.starts_at).slice(0,10),duration:'',time:item.schedule,mode:item.schedule,courseTitle:item.course_title,trainerName:item.trainer_name}));
-    if (liveContent[2].status === 'fulfilled' && liveContent[2].value) testimonials = liveContent[2].value.items.map((item,index) => ({id:String(index+1),name:item.name,image:item.image_url,courseId:'',quote:item.quote,rating:item.rating,courseTitle:item.course_title}));
-    if (liveContent[3].status === 'fulfilled' && liveContent[3].value) blogs = liveContent[3].value.items.map(item => ({id:item.slug,title:item.title,image:item.image_url,author:item.author,category:item.category||'Academy',excerpt:item.excerpt,date:String(item.published_at||'').slice(0,10),readTime:'',paragraphs:String(item.content||'').split(/\n\s*\n/)}));
-    if (liveContent[4].status === 'fulfilled' && liveContent[4].value) placementStories = liveContent[4].value.items.map(item => ({id:String(item.id),name:item.student_name,image:item.image_url,role:item.designation,courseId:'',quote:item.description,company:item.company,packageLabel:'',courseTitle:item.course_title}));
+    liveContent.forEach((result, index) => {
+      if (result.status === 'rejected') console.error(`Public live content request ${index + 1} failed:`, result.reason);
+    });
+    if (liveContent[0].status === 'fulfilled' && liveContent[0].value) trainers = (liveContent[0].value.items || []).map(item => ({id:item.slug,name:item.name,image:item.image_url,specialty:item.designation,bio:item.biography,experience:item.experience,skills:Array.isArray(item.expertise)?item.expertise:[],certifications:item.qualifications}));
+    if (liveContent[1].status === 'fulfilled' && liveContent[1].value) batches = (liveContent[1].value.items || []).map(item => ({id:String(item.id),courseId:item.course_slug,start:String(item.starts_at||'').slice(0,10),duration:'',time:item.schedule,mode:item.schedule,courseTitle:item.course_title,trainerName:item.trainer_name}));
+    if (liveContent[2].status === 'fulfilled' && liveContent[2].value) testimonials = (liveContent[2].value.items || []).map((item,index) => ({id:String(index+1),name:item.name,image:item.image_url,courseId:'',quote:item.quote,rating:item.rating,courseTitle:item.course_title}));
+    if (liveContent[3].status === 'fulfilled' && liveContent[3].value) blogs = (liveContent[3].value.items || []).map(item => ({id:item.slug,title:item.title,image:item.image_url,author:item.author,category:item.category||'Academy',excerpt:item.excerpt,date:String(item.published_at||'').slice(0,10),readTime:'',paragraphs:String(item.content||'').split(/\n\s*\n/)}));
+    if (liveContent[4].status === 'fulfilled' && liveContent[4].value) placementStories = (liveContent[4].value.items || []).map(item => ({id:String(item.id),name:item.student_name,image:item.image_url,role:item.designation,courseId:'',quote:item.description,company:item.company,packageLabel:'',courseTitle:item.course_title}));
     if (liveContent[5].status === 'fulfilled' && liveContent[5].value) siteAnnouncements = liveContent[5].value.items || [];
-    try { const config=await fetchCms('/api/public/settings');siteSettings=config?.settings||{}; } catch { contentLoadNotice ||= 'Public academy settings could not be loaded.'; }
+    try { const config=await fetchCms('/api/public/settings');siteSettings=config?.settings||{}; } catch (error) { console.error('Public settings request failed:', error); contentLoadNotice ||= 'Public academy settings could not be loaded.'; }
   }
 
   function applyPublicSettings() {
@@ -656,11 +671,15 @@
   }
 
   async function initializeSite() {
-    if (content) content.innerHTML = '<p class="site-loading" role="status">Loading website content…</p>';
-    await loadCmsContent();
     renderHeader();
     renderFooter();
     const render = renderers[page];
+    if (render && content) content.innerHTML = render();
+    else if (content) content.innerHTML = pageBanner('Welcome to NextGen Academy','Learn skills for <span>what’s next.</span>','Explore the public learning website.');
+    observeReveals();
+    initializeInteractions();
+    await loadCmsContent();
+    renderHeader();
     if (render && content) content.innerHTML = render();
     else if (content) content.innerHTML = pageBanner('Welcome to NextGen Academy','Learn skills for <span>what’s next.</span>','Explore the public learning website.');
     if (content && page === 'home' && siteAnnouncements.length) content.insertAdjacentHTML('afterbegin', `<section class="section section-soft"><div class="wrap"><p class="eyebrow">ACADEMY UPDATES</p>${siteAnnouncements.map(item => `<article class="panel"><h2>${escapeHtml(item.title)}</h2><p>${escapeHtml(item.body)}</p></article>`).join('')}</div></section>`);
@@ -687,7 +706,8 @@
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }
 
-  initializeSite().catch(() => {
+  initializeSite().catch(error => {
+    console.error('Public website initialization failed:', error);
     if (content) content.innerHTML = '<p class="cms-content-notice" role="alert">Website content could not be loaded. Please refresh the page or try again later.</p>';
   });
 })();

@@ -57,6 +57,11 @@ app.use('/auth', (request, response, next) => {
 });
 
 app.use(express.static(frontendDirectory));
+app.get('*', (request, response, next) => {
+  response.status(404).sendFile(path.join(frontendDirectory, '404.html'), error => {
+    if (error) next(error);
+  });
+});
 app.use(notFoundHandler);
 app.use(errorHandler);
 

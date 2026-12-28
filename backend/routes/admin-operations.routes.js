@@ -89,11 +89,12 @@ router.get('/admin/batches/options',adminOnly,requirePermission('batches.view'),
 router.post('/public/enquiries', publicEnquiryLimit, async (req,res,next)=>{
   try {
     const b=req.body||{}; const name=bodyText(b.name,100,true); const email=bodyText(b.email,254,true)?.toLowerCase();
-    const phone=bodyText(b.phone,24,true); const subject=bodyText(b.subject||'',160); const message=bodyText(b.message,5000,true);
+    if (typeof b.website === 'string' && b.website.trim()) return res.status(201).json({status:'ok',message:'Your enquiry has been received.'});
+    const phone=bodyText(b.phone,24,true)?.replace(/[\s()-]/g,''); const subject=bodyText(b.subject||'',160); const message=bodyText(b.message,5000,true);
     const courseTitle=bodyText(b.courseTitle||b.course||'',160); const errors={};
     if(!name||name.length<2)errors.name='Enter your name.';
     if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))errors.email='Enter a valid email.';
-    if(!phone||!/^[+0-9 ()-]{8,24}$/.test(phone))errors.phone='Enter a valid phone number.';
+    if(!phone||!/^(?:\+?91)?[6-9][0-9]{9}$/.test(phone))errors.phone='Enter a valid Indian mobile number.';
     if(subject===null)errors.subject='Subject is too long.';
     if(!message||message.length<10)errors.message='Enter a message of at least 10 characters.';
     if(Object.keys(errors).length)return res.status(400).json({status:'error',fieldErrors:errors});
