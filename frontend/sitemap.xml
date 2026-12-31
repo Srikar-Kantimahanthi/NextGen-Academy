@@ -9,4 +9,14 @@
   <url><loc>https://nextgen-academy-tau.vercel.app/testimonials.html</loc></url>
   <url><loc>https://nextgen-academy-tau.vercel.app/blog.html</loc></url>
   <url><loc>https://nextgen-academy-tau.vercel.app/contact.html</loc></url>
+  <url><loc>https://nextgen-academy-tau.vercel.app/course-details.html?course=java-full-stack</loc></url>
+  <url><loc>https://nextgen-academy-tau.vercel.app/course-details.html?course=python-full-stack</loc></url>
+  <url><loc>https://nextgen-academy-tau.vercel.app/course-details.html?course=data-science</loc></url>
+  <url><loc>https://nextgen-academy-tau.vercel.app/course-details.html?course=software-testing</loc></url>
+  <url><loc>https://nextgen-academy-tau.vercel.app/course-details.html?course=aws-cloud</loc></url>
+  <url><loc>https://nextgen-academy-tau.vercel.app/course-details.html?course=devops-engineering</loc></url>
+  <url><loc>https://nextgen-academy-tau.vercel.app/blog-details.html?article=start-software-portfolio</loc></url>
+  <url><loc>https://nextgen-academy-tau.vercel.app/blog-details.html?article=api-testing-basics</loc></url>
+  <url><loc>https://nextgen-academy-tau.vercel.app/blog-details.html?article=cloud-learning-path</loc></url>
+  <url><loc>https://nextgen-academy-tau.vercel.app/blog-details.html?article=data-cleaning-first</loc></url>
 </urlset>
