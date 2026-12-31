@@ -30,7 +30,13 @@
   const normalizePhone = value => String(value || '').replace(/[\s()-]/g, '');
   const isValidIndianPhone = value => /^(?:\+?91)?[6-9][0-9]{9}$/.test(normalizePhone(value));
   const defaultCourseImage = '/assets/images/course-default.svg';
-  const image = (path, alt, className = '', fallback = '') => `<img class="${className}" src="${escapeHtml(path || fallback)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"${fallback ? ` onerror="this.onerror=null;this.src='${fallback}'"` : ''}>`;
+  document.addEventListener('error', event => {
+    const imageNode = event.target;
+    if (!(imageNode instanceof HTMLImageElement) || !imageNode.dataset.fallback || imageNode.dataset.fallbackApplied) return;
+    imageNode.dataset.fallbackApplied = 'true';
+    imageNode.src = imageNode.dataset.fallback;
+  }, true);
+  const image = (path, alt, className = '', fallback = '') => `<img class="${className}" src="${escapeHtml(path || fallback)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async"${fallback ? ` data-fallback="${escapeHtml(fallback)}"` : ''}>`;
   const emptyState = (message = 'Coming soon. Please check back for updates.') => `<p class="empty-results content-empty">${escapeHtml(message)}</p>`;
   const formatDate = date => {
     const parsed = new Date(`${date || ''}T00:00:00Z`);
@@ -342,6 +348,7 @@
       : [...new Set(courses.map(course => course.category))];
     return `${pageBanner('Explore the programme library','Courses for <span>what’s next.</span>','Explore sample instructor-led programmes across software development, data, quality engineering and cloud infrastructure. Course details are illustrative.')}
       <section class="section"><div class="wrap">
+        <h2 class="sr-only">Sample course catalogue</h2>
         <div class="filter-bar" aria-label="Filter course catalogue"><label class="sr-only" for="course-search">Search courses</label><input id="course-search" type="search" placeholder="Search courses, skills or topics…">
           <label class="sr-only" for="course-category">Filter by category</label><select id="course-category"><option value="">All categories</option>${categories.map(category=>`<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('')}</select>
           <label class="sr-only" for="course-level">Filter by level</label><select id="course-level"><option value="">All experience levels</option>${[...new Set(courses.map(course=>course.level))].map(level=>`<option value="${escapeHtml(level)}">${escapeHtml(level)}</option>`).join('')}</select>
@@ -388,12 +395,12 @@
 
   function trainersPage() {
     return `${pageBanner('Meet the people who teach','Learn with <span>experienced guides.</span>','Meet the fictional sample faculty behind the NextGen Academy course catalogue. Profiles, experience and certifications are representative examples, not verified biographies.')}
-      <section class="section"><div class="wrap">${trainers.length ? `<div class="trainer-grid">${trainers.map(trainerCard).join('')}</div><p class="demo-disclaimer">All trainer names, profiles and certifications are illustrative demonstration content.</p>` : emptyState()}</div></section>${ctaBand('Looking for a particular skill?','Explore the courses and see the sample faculty matched with each pathway.')}`;
+      <section class="section"><div class="wrap"><h2 class="sr-only">Sample trainer profiles</h2>${trainers.length ? `<div class="trainer-grid">${trainers.map(trainerCard).join('')}</div><p class="demo-disclaimer">All trainer names, profiles and certifications are illustrative demonstration content.</p>` : emptyState()}</div></section>${ctaBand('Looking for a particular skill?','Explore the courses and see the sample faculty matched with each pathway.')}`;
   }
 
   function batchesPage() {
     return `${pageBanner('Find a learning schedule','A time to <span>begin.</span>','Browse sample upcoming cohorts with illustrative schedules. Dates, training locations, availability and tuition must be confirmed with the academy.')}
-      <section class="section"><div class="wrap">${batches.length ? `<div class="batch-grid">${batches.map(batchCard).join('')}</div><p class="demo-disclaimer">Sample cohort dates and availability for demonstration only. No enrolment is being accepted on this page.</p>` : emptyState()}</div></section>
+      <section class="section"><div class="wrap"><h2 class="sr-only">Sample upcoming course batches</h2>${batches.length ? `<div class="batch-grid">${batches.map(batchCard).join('')}</div><p class="demo-disclaimer">Sample cohort dates and availability for demonstration only. No enrolment is being accepted on this page.</p>` : emptyState()}</div></section>
       <section class="section section-soft"><div class="wrap split-section"><div class="split-copy"><p class="eyebrow">Planning as a team?</p><h2>Bring learning to your team</h2><p>We can discuss a sample corporate learning plan around a team’s goals, experience levels and schedule. Programme availability is not yet confirmed.</p><ul class="check-list"><li>Topics aligned to your team’s learning goals</li><li>Online or classroom format conversations</li><li>Scoped learning sessions and practice exercises</li></ul><a class="button button-primary" href="/contact.html#contact-form">Ask about team training</a></div><div class="split-art">${image('/assets/images/hero-classroom.svg','Illustration of a small technology team learning together')}</div></div></section>`;
   }
 
@@ -422,7 +429,7 @@
     if (!blogs.length) return `${pageBanner('Ideas for your learning journey','The learning <span>desk.</span>','Practical notes on technology, learning habits and early career growth from our sample editorial team.')}<section class="section"><div class="wrap">${emptyState('Coming soon. New learning guides are on the way.')}</div></section>`;
     return `${pageBanner('Ideas for your learning journey','The learning <span>desk.</span>','Practical notes on technology, learning habits and early career growth from our sample editorial team.')}
       <section class="section"><div class="wrap">
-        <article class="featured-blog reveal"><a class="featured-blog-image" href="${articleLink(blogs[0].id)}" tabindex="-1" aria-hidden="true">${image(blogs[0].image,blogs[0].title)}</a><div class="featured-blog-copy"><span class="tag-label">FEATURED · ${escapeHtml(blogs[0].category)}</span><h3>${escapeHtml(blogs[0].title)}</h3><p>${escapeHtml(blogs[0].excerpt)}</p><div class="blog-meta"><span>${formatDate(blogs[0].date)}</span><span>${escapeHtml(blogs[0].readTime)}</span><span>${escapeHtml(blogs[0].author)}</span></div><a class="button-link" href="${articleLink(blogs[0].id)}">Read the article <span aria-hidden="true">→</span></a></div></article>
+        <h2 class="sr-only">Featured article</h2><article class="featured-blog reveal"><a class="featured-blog-image" href="${articleLink(blogs[0].id)}" tabindex="-1" aria-hidden="true">${image(blogs[0].image,blogs[0].title)}</a><div class="featured-blog-copy"><span class="tag-label">FEATURED · ${escapeHtml(blogs[0].category)}</span><h3>${escapeHtml(blogs[0].title)}</h3><p>${escapeHtml(blogs[0].excerpt)}</p><div class="blog-meta"><span>${formatDate(blogs[0].date)}</span><span>${escapeHtml(blogs[0].readTime)}</span><span>${escapeHtml(blogs[0].author)}</span></div><a class="button-link" href="${articleLink(blogs[0].id)}">Read the article <span aria-hidden="true">→</span></a></div></article>
         <div class="section-heading left" style="margin-top:48px"><div><p class="eyebrow">From the learning desk</p><h2>More ideas for your path</h2></div></div>
         <div class="blog-toolbar"><label class="sr-only" for="blog-search">Search articles</label><input id="blog-search" type="search" placeholder="Search ideas, skills or topics…"><label class="sr-only" for="blog-category">Filter articles by topic</label><select id="blog-category"><option value="">All topics</option>${categories.map(category=>`<option value="${escapeHtml(category)}">${escapeHtml(category)}</option>`).join('')}</select></div>
         <p class="results-count" id="blog-count" aria-live="polite"></p><div class="blog-grid" id="blog-grid"></div><p class="empty-results" id="blog-empty" hidden>No articles match that search. Try another topic.</p>
@@ -456,7 +463,7 @@
   function contactPage() {
     const requestedCourse = new URLSearchParams(location.search).get('course') || '';
     return `${pageBanner('A helpful conversation starts here','We’d love to <span>hear from you.</span>','Ask a course question, explore a training mode or find out what information to consider before you decide. Send a message and the academy team can follow up.')}
-      <section class="section"><div class="wrap contact-grid"><div class="contact-info">
+      <section class="section"><div class="wrap contact-grid"><div class="contact-info"><h2 class="sr-only">Contact details</h2>
         <article class="contact-card"><p class="eyebrow">VISIT</p><h3>Sample academy address</h3><p>Bengaluru, Karnataka, India<br>Exact location to be confirmed before launch.</p></article>
         <article class="contact-card"><p class="eyebrow">EMAIL</p><h3>Send a note</h3><p><a href="mailto:hello@nextgenacademy.example">hello@nextgenacademy.example</a><br>Demonstration contact address.</p></article>
         <article class="contact-card"><p class="eyebrow">CALL</p><h3>Talk with our team</h3><p><a href="tel:+918000000000">+91 80000 00000</a><br>Sample number — not a monitored phone line.</p></article>

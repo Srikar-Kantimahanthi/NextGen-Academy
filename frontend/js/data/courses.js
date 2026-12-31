@@ -1,6 +1,6 @@
 window.NEXTGEN_COURSES = [
   {
-    id: 'java-full-stack', title: 'Java Full Stack Development', category: 'Development', level: 'Beginner friendly',
+    id: 'java-full-stack', title: 'Java Full Stack Development', category: 'Development', level: 'Beginner-friendly',
     duration: '6 months', mode: ['Online', 'Classroom'], fee: '₹48,000', icon: 'JAVA', image: '/assets/images/course-java.svg',
     short: 'Build robust web applications with Java, Spring Boot, databases and modern frontend fundamentals.',
     overview: 'Learn to design, build and test full-stack web applications with Java. This instructor-led programme pairs core software engineering principles with guided labs, a practical project and regular code reviews.',
@@ -20,11 +20,11 @@ window.NEXTGEN_COURSES = [
     ]
   },
   {
-    id: 'python-full-stack', title: 'Python Full Stack Development', category: 'Development', level: 'Beginner friendly',
+    id: 'python-full-stack', title: 'Python Full Stack Development', category: 'Development', level: 'Beginner-friendly',
     duration: '5 months', mode: ['Online', 'Classroom'], fee: '₹42,000', icon: 'PY', image: '/assets/images/course-python.svg',
     short: 'Go from Python foundations to APIs and polished, data-backed web application projects.',
     overview: 'Explore a practical full-stack path using Python. Build programming confidence, develop web APIs and connect your work to a relational database, with project time built into the learning plan.',
-    trainer: 'Meera Nair', prerequisites: 'No professional programming experience required.',
+    trainer: 'Meera Nair', prerequisites: 'No professional programming experience is required.',
     outcomes: ['Use Python data structures, functions and modules', 'Build server-rendered applications and REST APIs', 'Work with SQL databases and application data', 'Test, document and debug a software project'],
     modules: [
       { title: 'Python foundations', lessons: 'Syntax, collections, functions, modules, errors and test-driven problem solving.' },
@@ -56,11 +56,11 @@ window.NEXTGEN_COURSES = [
     ]
   },
   {
-    id: 'software-testing', title: 'Software Testing & Automation', category: 'Quality Engineering', level: 'Beginner friendly',
+    id: 'software-testing', title: 'Software Testing & Automation', category: 'Quality Engineering', level: 'Beginner-friendly',
     duration: '4 months', mode: ['Online', 'Classroom'], fee: '₹36,000', icon: 'QA', image: '/assets/images/course-testing.svg',
     short: 'Develop a quality mindset through test design, web testing, API checks and automation fundamentals.',
     overview: 'Learn to uncover risks early and communicate software behaviour clearly. Practise writing useful test cases, inspecting web applications, checking APIs and introducing browser automation.',
-    trainer: 'Kavya Iyer', prerequisites: 'No testing experience required. Basic web browsing and computer skills are enough to begin.',
+    trainer: 'Kavya Iyer', prerequisites: 'No testing experience is required. Basic web browsing and computer skills are enough to begin.',
     outcomes: ['Design clear, risk-based test cases', 'Use browser developer tools to investigate behaviour', 'Test REST API requests and responses', 'Understand automation strategy and maintainable checks'],
     modules: [
       { title: 'Testing foundations', lessons: 'Quality principles, test levels, defects, risk and concise test reporting.' },
