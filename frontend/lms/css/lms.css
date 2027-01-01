@@ -398,8 +398,8 @@ svg{flex:none}
 .lms-real-main{min-width:0}.lms-real-header{height:72px;background:#fff;border-bottom:1px solid #e6eaf2;display:flex;justify-content:flex-end;align-items:center;padding:0 32px}
 .lms-real-header div{display:grid;text-align:right}.lms-real-header small{color:#718096}.lms-real-content{padding:28px 32px;max-width:1240px;margin:0 auto}
 .lms-real-welcome{background:#1f2d50;color:#fff;border-radius:14px;padding:28px}.lms-real-welcome p{margin:0 0 8px;color:#bfc8dc}.lms-real-welcome h1{margin:0}
-.lms-real-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:18px 0 28px}
-.lms-real-metrics article{background:#fff;border:1px solid #e5e9f1;border-radius:12px;padding:18px;display:grid}.lms-real-metrics strong{font-size:28px;margin-top:8px}
+.lms-real-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:18px 0 28px}
+.lms-real-metrics article{min-width:0;overflow-wrap:anywhere;background:#fff;border:1px solid #e5e9f1;border-radius:12px;padding:18px;display:grid}.lms-real-metrics strong{font-size:28px;margin-top:8px}
 .lms-real-section-title{display:flex;justify-content:space-between;align-items:center}
 .lms-real-course-card{background:#fff;border:1px solid #e5e9f1;border-radius:12px;margin:12px 0;display:grid;grid-template-columns:180px 1fr;overflow:hidden}
 .lms-real-course-card img{width:180px;height:150px;object-fit:cover;background:#edf1f7}.lms-real-course-card>div{padding:18px}.lms-real-course-card h3{margin:0 0 8px}.lms-real-course-card p{color:#667085}
@@ -418,3 +418,53 @@ svg{flex:none}
 .lms-real-course-card img{aspect-ratio:16/10;object-fit:cover;object-position:center}
 @media(max-width:480px){.lms-real-metrics{grid-template-columns:1fr}.lms-real-course-card{grid-template-columns:1fr}.lms-real-course-card img{width:100%;height:170px}.lms-real-player-actions{grid-template-columns:1fr}.lms-real-player-actions a:last-of-type{justify-self:stretch}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms !important;transition-duration:.01ms !important}}
+
+/* Student portal readability pass at 100% zoom. */
+body { font-size: 16px; line-height: 1.6; }
+.lms-real-sidebar nav a,.lms-real-sidebar button { font-size: 0.95rem; }
+.lms-real-content h1,.lms-real-content h2 { font-size: clamp(1.65rem, 3vw, 2.15rem); line-height: 1.2; }
+.lms-real-content h3 { font-size: 1.2rem; line-height: 1.35; }
+.lms-real-content p,.lms-real-course-card p,.lms-real-module a { font-size: 1rem; line-height: 1.6; }
+.lms-real-metrics article strong { font-size: 1.8rem; }
+.lms-real-course-card a,.lms-real-course-card button,.lms-real-player-actions a,.lms-real-player-actions button { font-size: 0.95rem; min-height: 42px; }
+.lms-real-player-nav,.lms-real-player { font-size: 1rem; }
+@media(max-width:480px) { .lms-real-content h1,.lms-real-content h2 { font-size: 1.65rem; } }
+
+/* Readability floor for the signed-in student application and its dashboard, tables and dialogs. */
+body.lms-body :is(p,li,small,label,button,a,th,td,summary,time,span,blockquote) { font-size: max(0.9375rem, 1em); line-height: 1.5; }
+body.lms-body :is(h3,h4,h5) { font-size: max(1.125rem, 1em); line-height: 1.35; }
+body.lms-body :is(input,select,textarea) { font-size: 1rem; min-height: 44px; }
+body.lms-body :is(.eyebrow,.sidebar-section,.welcome-kicker,.welcome-status,.breadcrumb,.result-count) { font-size: 0.9375rem; letter-spacing: .06em; }
+body.lms-body :is(.lms-nav-link,.lms-button,.profile-menu a,.profile-menu button) { font-size: 1rem; }
+body.lms-body .lms-footer { font-size: 0.9375rem; }
+body.lms-body .metric-card>strong { font-size: 1.75rem; line-height: 1.2; }
+
+/* Targeted width containment for the signed-in student portal. */
+.lms-main,
+.lms-real-content,
+.lms-real-shell {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 700px) {
+  body.lms-body,
+  .lms-shell,
+  .lms-main,
+  .lms-content,
+  .lms-real-shell,
+  .lms-real-content {
+    width: 100%;
+    max-width: 100vw;
+  }
+  .lms-real-main { width: 100%; min-width: 0; }
+  .lms-real-header { width: 100%; min-width: 0; padding-inline: 14px; }
+  .lms-real-sidebar { width: 100%; max-width: 100vw; min-width: 0; }
+  .lms-real-sidebar nav {
+    min-width: 0;
+    max-width: calc(100vw - 170px);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .lms-real-sidebar nav a { max-width: 100%; }
+  #lms-real-logout { max-width: 72px; white-space: nowrap; }
+}

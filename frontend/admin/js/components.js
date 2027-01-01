@@ -64,6 +64,12 @@
     let control = '';
     if (field.type === 'textarea') {
       control = `<textarea id="${id}" name="${escapeHtml(field.name)}" rows="${field.rows || 3}" ${required} ${field.maxLength ? `maxlength="${field.maxLength}"` : ''} placeholder="${escapeHtml(field.placeholder || '')}">${escapeHtml(Array.isArray(current) ? current.join('\n') : current)}</textarea>`;
+    } else if (field.type === 'checkboxes') {
+      const selected = Array.isArray(current) ? current.map(String) : [];
+      const choices = (field.options || []).map(item => typeof item === 'string' ? { value: item, label: item } : item);
+      control = `<div class="checkbox-field-options" role="group" aria-label="${escapeHtml(field.label)}">${choices.map((choice, index) => `<label><input type="checkbox" name="${escapeHtml(field.name)}" value="${escapeHtml(choice.value)}" ${selected.includes(String(choice.value)) ? 'checked' : ''} ${field.required && index === 0 ? 'data-required-group="true" required' : ''}>${escapeHtml(choice.label)}</label>`).join('')}</div>`;
+    } else if (field.type === 'image') {
+      control = `<div class="image-field-control"><input id="${id}" name="${escapeHtml(field.name)}" type="url" value="${escapeHtml(current)}" maxlength="${field.maxLength || 2048}" placeholder="https://… or /assets/images/…"><input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-image-upload aria-label="Upload course image"><span data-image-status role="status"></span></div>`;
     } else if (field.type === 'select' || field.type === 'multiselect') {
       const multiple = field.type === 'multiselect';
       const selectedValues = multiple ? (Array.isArray(current) ? current.map(String) : []) : [String(current)];

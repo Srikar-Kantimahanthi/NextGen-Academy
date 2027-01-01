@@ -180,15 +180,31 @@ test('database-backed LMS enrollment, progress, completion and admin authorizati
     });
     assert.equal(studentTestEnroll.status, 403);
 
-    const testEnroll = await request('/api/lms/admin/test-enrollments', {
+    const unpermittedAdminDemoEnroll = await request('/api/lms/admin/test-enrollments', {
+      method: 'POST',
+      jar: adminJar,
+      body: { studentId, courseId, reason: 'Approved client demonstration access' }
+    });
+    assert.equal(unpermittedAdminDemoEnroll.status, 403);
+    await pool.execute(
+      'INSERT INTO admin_permissions (admin_id, permission_key) VALUES (?, ?)',
+      [adminId, 'courses.manage']
+    );
+
+    const missingDemoReason = await request('/api/lms/admin/test-enrollments', {
       method: 'POST', jar: adminJar, body: { studentId, courseId }
+    });
+    assert.equal(missingDemoReason.status, 400);
+
+    const testEnroll = await request('/api/lms/admin/test-enrollments', {
+      method: 'POST', jar: adminJar, body: { studentId, courseId, reason: 'Approved client demonstration access' }
     });
     assert.equal(testEnroll.status, 201);
     const testEnrollData = await testEnroll.json();
     assert.equal(testEnrollData.enrollmentSource, 'test');
 
     const duplicateTestEnroll = await request('/api/lms/admin/test-enrollments', {
-      method: 'POST', jar: adminJar, body: { studentId, courseId }
+      method: 'POST', jar: adminJar, body: { studentId, courseId, reason: 'Approved client demonstration access' }
     });
     assert.equal(duplicateTestEnroll.status, 409);
 
@@ -199,14 +215,43 @@ test('database-backed LMS enrollment, progress, completion and admin authorizati
     );
     assert.equal(testEnrollmentRows[0].enrollment_source, 'test');
     assert.equal(testEnrollmentRows[0].test_granted_by_admin_id, adminId);
-    assert.match(testEnrollmentRows[0].test_reason, /Development-only/i);
+    assert.equal(testEnrollmentRows[0].test_reason, 'Approved client demonstration access');
 
-    process.env.NODE_ENV = 'production';
-    const productionTestEnroll = await request('/api/lms/admin/test-enrollments', {
-      method: 'POST', jar: adminJar, body: { studentId: otherStudentId, courseId }
-    });
-    assert.equal(productionTestEnroll.status, 403);
-    process.env.NODE_ENV = 'test';
+    const previousNodeEnv = process.env.NODE_ENV;
+    const previousDemoFlag = process.env.ADMIN_DEMO_ENROLLMENT_ENABLED;
+    let productionDemoEnrollment;
+    try {
+      process.env.NODE_ENV = 'production';
+      delete process.env.ADMIN_DEMO_ENROLLMENT_ENABLED;
+      const disabledDemoEnrollment = await request('/api/lms/admin/test-enrollments', {
+        method: 'POST',
+        jar: adminJar,
+        body: { studentId: otherStudentId, courseId, reason: 'Approved client demonstration access' }
+      });
+      assert.equal(disabledDemoEnrollment.status, 403);
+
+      process.env.ADMIN_DEMO_ENROLLMENT_ENABLED = 'true';
+      productionDemoEnrollment = await request('/api/lms/admin/test-enrollments', {
+        method: 'POST',
+        jar: adminJar,
+        body: { studentId: otherStudentId, courseId, reason: 'Approved client demonstration access' }
+      });
+    } finally {
+      process.env.NODE_ENV = previousNodeEnv;
+      if (previousDemoFlag === undefined) delete process.env.ADMIN_DEMO_ENROLLMENT_ENABLED;
+      else process.env.ADMIN_DEMO_ENROLLMENT_ENABLED = previousDemoFlag;
+    }
+    assert.equal(productionDemoEnrollment.status, 201);
+    const [[productionDemoRecord]] = await pool.execute(
+      `SELECT enrollment_source, test_reason, test_granted_by_admin_id
+        FROM course_enrollments WHERE student_id=? AND course_id=?`,
+      [otherStudentId, courseId]
+    );
+    assert.equal(productionDemoRecord.enrollment_source, 'test');
+    assert.equal(productionDemoRecord.test_reason, 'Approved client demonstration access');
+    assert.equal(productionDemoRecord.test_granted_by_admin_id, adminId);
+    await pool.execute('DELETE FROM course_enrollments WHERE student_id=? AND course_id=?', [otherStudentId, courseId]);
+    await pool.execute('DELETE FROM lms_notifications WHERE student_id=? AND course_id=?', [otherStudentId, courseId]);
 
     const dashboardBefore = await request('/api/lms/dashboard', { jar: studentJar });
     assert.equal(dashboardBefore.status, 200);
@@ -472,7 +517,7 @@ test('database-backed LMS enrollment, progress, completion and admin authorizati
     const [[moduleAuditCount]] = await pool.execute("SELECT COUNT(*) total FROM admin_activity_logs WHERE admin_id=? AND entity_type='module' AND entity_id=? AND action IN ('module.created','module.updated')", [adminId, moduleId]);
     const [[lessonAuditCount]] = await pool.execute("SELECT COUNT(*) total FROM admin_activity_logs WHERE admin_id=? AND entity_type='lesson' AND entity_id=? AND action IN ('lesson.created','lesson.updated')", [adminId, lessonOneId]);
     assert.equal(Number(moduleAuditCount.total), 1, 'A module update should produce exactly one audit entry.');
-    assert.equal(Number(lessonAuditCount.total), 1, 'A lesson update should produce exactly one audit entry.');
+    assert.equal(Number(lessonAuditCount.total), 2, 'The two lesson updates should each produce exactly one audit entry.');
     const [[newCurriculumAuditCount]] = await pool.execute("SELECT COUNT(*) total FROM admin_activity_logs WHERE admin_id=? AND action IN ('module.created','lesson.created') AND entity_id IN (?,?)", [adminId, adminCreateResult.id, adminCreateLessonData.id]);
     assert.equal(Number(newCurriculumAuditCount.total), 2, 'Creating a module and lesson should produce one event per operation.');
     const curriculumAfterEdit = await (await request(`/api/lms/admin/courses/${courseId}/content`, { jar: adminJar })).json();

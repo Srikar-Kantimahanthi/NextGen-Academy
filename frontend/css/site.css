@@ -45,7 +45,8 @@ img { display: block; max-width: 100%; }
 .nav-dropdown.open .dropdown-panel,.nav-dropdown:focus-within .dropdown-panel { opacity: 1; visibility: visible; transform: none; }
 .dropdown-panel a { display: block; padding: 10px 11px; color: #46536b; font-size: 11px; transition: color .18s,background .18s; }
 .dropdown-panel a:hover { background: var(--blue-light); color: var(--blue); }
-.header-actions { display: flex; align-items: center; gap: 9px; }
+.header-actions { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; }
+.header-actions .button { white-space: nowrap; flex-shrink: 0; }
 .button { min-height: 41px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 0 15px; border: 1px solid transparent; border-radius: 6px; font-size: 10px; font-weight: 700; transition: transform .2s,box-shadow .2s,background .2s,color .2s; cursor: pointer; }
 .button:hover { transform: translateY(-2px); }
 .button-primary { background: var(--blue); color: white; box-shadow: 0 7px 16px rgb(52 120 229 / 17%); }
@@ -289,7 +290,7 @@ img { display: block; max-width: 100%; }
   .header-actions { gap: 6px; }
   .button { padding-inline: 11px; }
 }
-@media (max-width: 890px) {
+@media (max-width: 1040px) {
   .site-header { height: 68px; }
   .main-nav { position: fixed; z-index: 25; top: 68px; right: auto; bottom: 0; left: 0; width: min(360px,86vw); height: calc(100dvh - 68px); overflow-y: auto; display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 14px 20px 30px; background: white; box-shadow: 15px 20px 45px rgb(15 31 56 / 13%); transform: translateX(-105%); transition: transform .25s cubic-bezier(.2,.8,.2,1); }
   .main-nav.is-open { transform: none; }
@@ -466,6 +467,21 @@ body { font-size: 15px; line-height: 1.65; }
 }
 .hero, .section-head { animation: ngaFadeUp .45s ease both; }
 
+/* Typography hierarchy for comfortable reading at the browser's default zoom. */
+body { font-size: 16px; line-height: 1.65; }
+.site-nav a,.header-actions .button { font-size: 0.95rem; }
+.hero h1,.page-heading h1 { font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: 1.08; }
+.section-heading h2,.split-copy h2,.cta-band h2 { font-size: clamp(1.9rem, 4vw, 2.8rem); line-height: 1.18; }
+.hero p,.page-heading p,.section-heading>p,.split-copy>p,.course-card p,.trainer-card p,.blog-card p { font-size: 1.05rem; line-height: 1.7; }
+.course-card h3,.trainer-card h3,.why-card h3 { font-size: 1.2rem; line-height: 1.35; }
+.eyebrow { font-size: 0.82rem; }
+.button { font-size: 0.95rem; min-height: 46px; }
+.site-footer,.site-footer p,.site-footer a { font-size: 0.9rem; line-height: 1.6; }
+.form-field label,.contact-form label { font-size: 0.95rem; }
+.form-field input,.form-field select,.form-field textarea,.contact-form input,.contact-form select,.contact-form textarea { font-size: 1rem; min-height: 46px; }
+.module-list p,.faq-list p { font-size: 1rem; line-height: 1.65; }
+@media(max-width:620px) { .hero h1,.page-heading h1 { font-size: clamp(2.2rem, 10vw, 3.1rem); } .section-heading h2,.split-copy h2,.cta-band h2 { font-size: clamp(1.7rem, 7vw, 2.2rem); } .site-nav a { font-size: 1rem; } }
+
 @media (max-width: 768px) {
   .site-header { padding-inline: 16px; gap: 12px; }
   .hero { padding-block: 36px; }
@@ -473,4 +489,40 @@ body { font-size: 15px; line-height: 1.65; }
 @media (max-width: 390px) {
   .button { width: 100%; justify-content: center; }
   .header-actions .button { width: auto; min-height: 40px; padding: 0 12px; font-size: 12px; }
+  body[data-page] .site-header { gap: 4px; padding-inline: 12px; }
+  body[data-page] .site-header .brand-name { font-size: 0.8125rem !important; }
+  body[data-page] .site-header .header-actions { gap: 5px; }
+  body[data-page] .site-header .header-actions .button { padding-inline: 7px; font-size: 0.75rem !important; }
+  body[data-page] .site-header .mobile-toggle { flex: 0 0 36px; width: 36px; }
 }
+
+/* Final readability floor: later responsive rules must not reintroduce microcopy. */
+body[data-page] :is(p,li,small,label,button,a,th,td,summary,time,blockquote,span) { font-size: max(0.9375rem, 1em) !important; line-height: 1.55; }
+
+/* Phase 2 targeted public-header fix: keep account actions on one line. */
+.header-actions .button { flex-shrink: 0; white-space: nowrap; }
+@media (max-width: 1100px) {
+  .site-header .header-actions .button { padding-inline: 9px; }
+}
+@media (max-width: 620px) {
+  body[data-page] .site-header .header-actions .button-outline { display: inline-flex; }
+  body[data-page] .site-header .header-actions .button { width: auto; min-height: 38px; padding-inline: 8px; font-size: 0.8125rem !important; line-height: 1; }
+  body[data-page] .site-header .header-actions { gap: 4px; }
+}
+@media (max-width: 420px) {
+  body[data-page] .site-header { gap: 4px; padding-inline: 8px; }
+  body[data-page] .site-header .brand { min-width: 0; gap: 5px; }
+  body[data-page] .site-header .brand-mark { width: 30px; height: 30px; border-radius: 9px 9px 9px 4px; font-size: 16px; }
+  body[data-page] .site-header .brand-name { max-width: 72px; font-size: 11px !important; line-height: 1.05; white-space: normal; }
+  body[data-page] .site-header .brand-name small { max-width: 72px; font-size: 6px !important; line-height: 1.1; letter-spacing: .08em; white-space: normal; }
+  body[data-page] .site-header .header-actions { margin-left: auto; }
+  body[data-page] .site-header .header-actions { gap: 3px; }
+  body[data-page] .site-header .header-actions .button { min-height: 36px; padding-inline: 5px; font-size: 11px !important; }
+  body[data-page] .site-header .mobile-toggle { flex-basis: 32px; width: 32px; height: 32px; }
+}
+body[data-page] :is(h3,h4) { font-size: max(1.125rem, 1em); line-height: 1.35; }
+body[data-page] :is(input,select,textarea) { font-size: 1rem; min-height: 46px; }
+body[data-page] .eyebrow { font-size: 0.9375rem !important; letter-spacing: .1em; }
+body[data-page] .course-meta,body[data-page] .skill-chip,body[data-page] .course-image .course-tag,body[data-page] .course-duration { font-size: 0.9375rem !important; }
+body[data-page] .site-footer { font-size: 0.9375rem; }
+body[data-page] .site-header .brand-name small { font-size: 0.7rem !important; line-height: 1.2; letter-spacing: .12em; }

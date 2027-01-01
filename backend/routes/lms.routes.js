@@ -8,10 +8,27 @@ const { requireCsrf } = require('../middleware/csrf');
 const { multipartUpload } = require('../middleware/privateUpload');
 const { storePrivateUpload, resolvePrivateUpload, removePrivateUpload } = require('../services/private-files');
 const { recordAdminActivity } = require('../services/admin-activity');
+const { isAdminDemoEnrollmentEnabled } = require('../services/demo-enrollment-policy');
 
 const router = express.Router();
 const studentOnly = requireRole('student');
 const adminOnly = requireRole('admin');
+
+async function courseManagerOnly(request, response, next) {
+  try {
+    if (request.authUser.role === 'super_admin') return next();
+    const [grants] = await getConnectionPool().execute(
+      "SELECT 1 FROM admin_permissions WHERE admin_id=? AND permission_key='courses.manage' LIMIT 1",
+      [request.authUser.id]
+    );
+    if (!grants.length) {
+      return response.status(403).json({ status: 'error', message: 'This administrator cannot manage course enrollments.' });
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
 
 function logCurriculumActivity(connection, request, action, entity, id, metadata = {}) {
   return recordAdminActivity(connection, request.authUser.id, action, entity, id, metadata);
@@ -52,11 +69,6 @@ function booleanValue(value) {
   if (value === true || value === 1 || value === '1') return 1;
   if (value === false || value === 0 || value === '0') return 0;
   throw Object.assign(new Error('Invalid published status.'), { statusCode: 400 });
-}
-
-function testEnrollmentsEnabled() {
-  return process.env.NODE_ENV !== 'production'
-    && process.env.TEST_ENROLLMENT_ENABLED === 'true';
 }
 
 async function requireEnrolledCourse(request, courseId) {
@@ -485,17 +497,23 @@ router.get('/courses/:courseId/progress', studentOnly, async (request, response,
   }
 });
 
-router.post('/admin/test-enrollments', adminOnly, requireCsrf, async (request, response, next) => {
-  if (!testEnrollmentsEnabled()) {
+router.post('/admin/test-enrollments', adminOnly, courseManagerOnly, requireCsrf, async (request, response, next) => {
+  if (!isAdminDemoEnrollmentEnabled()) {
     return response.status(403).json({
       status: 'error',
-      message: 'Development test enrollment is disabled.'
+      message: 'Admin demo enrollment is disabled.'
     });
   }
   const studentId = request.body && request.body.studentId;
   const courseId = request.body && request.body.courseId;
+  const reason = request.body && typeof request.body.reason === 'string'
+    ? request.body.reason.trim()
+    : '';
   if (!validId(studentId) || !validId(courseId)) {
     return response.status(400).json({ status: 'error', message: 'Valid student and course IDs are required.' });
+  }
+  if (reason.length < 8 || reason.length > 255) {
+    return response.status(400).json({ status: 'error', message: 'A demo enrollment reason between 8 and 255 characters is required.' });
   }
   const connection = await getConnectionPool().getConnection();
   try {
@@ -524,26 +542,16 @@ router.post('/admin/test-enrollments', adminOnly, requireCsrf, async (request, r
         WHERE student_id = ? AND course_id = ? LIMIT 1`,
       [studentId, courseId]
     );
-    if (existing[0] && existing[0].enrollment_status !== 'cancelled') {
+    if (existing[0]) {
       await connection.rollback();
       return response.status(409).json({ status: 'error', message: 'This student is already enrolled in the course.' });
     }
-    if (existing[0]) {
-      await connection.execute(
-        `UPDATE course_enrollments SET enrollment_status = 'active', enrollment_source = 'test',
-          test_reason = 'Development-only LMS browser verification', test_granted_by_admin_id = ?,
-          completed_at = NULL, updated_at = UTC_TIMESTAMP()
-          WHERE id = ?`,
-        [request.authUser.id, existing[0].id]
-      );
-    } else {
-      await connection.execute(
-        `INSERT INTO course_enrollments
-          (student_id, course_id, enrollment_status, enrollment_source, test_reason, test_granted_by_admin_id)
-          VALUES (?, ?, 'active', 'test', 'Development-only LMS browser verification', ?)`,
-        [studentId, courseId, request.authUser.id]
-      );
-    }
+    await connection.execute(
+      `INSERT INTO course_enrollments
+        (student_id, course_id, enrollment_status, enrollment_source, test_reason, test_granted_by_admin_id)
+        VALUES (?, ?, 'active', 'test', ?, ?)`,
+      [studentId, courseId, reason, request.authUser.id]
+    );
     await connection.execute(
       `INSERT INTO lms_notifications (student_id, course_id, title, body, kind, target)
         VALUES (?, ?, 'Course enrollment confirmed', ?, 'enrollment', 'courses')`,
@@ -552,7 +560,7 @@ router.post('/admin/test-enrollments', adminOnly, requireCsrf, async (request, r
     await connection.commit();
     response.status(201).json({
       status: 'ok',
-      message: 'Development test enrollment created. No payment or payment transaction was created.',
+      message: 'Admin-authorized demo enrollment created. No payment or payment transaction was created.',
       studentId: Number(studentId),
       courseId: Number(courseId),
       enrollmentSource: 'test'

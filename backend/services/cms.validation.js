@@ -171,10 +171,13 @@ function validateCmsPayload(kind, body) {
     if (!values.mode.length || values.mode.some(item => !MODES.has(item))) errors.mode = 'Choose at least one supported training mode.';
     values.fee = text(body, 'fee', errors, { required: true, min: 1, max: 40 });
     values.discounted_fee = text(body, 'discounted_fee', errors, { max: 40 });
+    if (values.fee && !/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/.test(values.fee)) errors.fee = 'Enter a valid non-negative price.';
+    if (values.discounted_fee && !/^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/.test(values.discounted_fee)) errors.discounted_fee = 'Enter a valid non-negative discounted price.';
     values.short_description = text(body, 'short_description', errors, { required: true, min: 10, max: 500 });
     values.description = text(body, 'description', errors, { required: true, min: 10, max: 10000 });
     values.image_url = safeUrl(body.image_url, 'image_url', errors, false, true);
-    values.trainer_name = text(body, 'trainer_name', errors, { max: 100 });
+    values.trainer_id = body.trainer_id == null || body.trainer_id === '' ? null : id(body, 'trainer_id', errors);
+    values.trainer_name = '';
     values.prerequisites = text(body, 'prerequisites', errors, { max: 2000 });
     values.learning_outcomes = list(body, 'learning_outcomes', errors, 30, 500);
     values.syllabus = structuredList(body, 'syllabus', errors, [['title', 120], ['lessons', 2000]]);

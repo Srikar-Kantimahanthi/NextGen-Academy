@@ -3,8 +3,9 @@
 
   const UI = window.AdminUI;
   const { escapeHtml: esc, icon, statusBadge, field, modalFrame, emptyState } = UI;
+  const courseContent = window.CourseContent;
   const root = document.getElementById('admin-app');
-  const cache = { pages: [], categories: [] };
+  const cache = { pages: [], categories: [], trainers: [] };
   const configurations = {
     pages: {
       label: 'Website pages', singular: 'page', description: 'Manage page titles, descriptions, metadata and publication visibility.',
@@ -67,19 +68,19 @@
         { name: 'category_id', label: 'Category', type: 'select', required: true, options: () => cache.categories.map(category => ({ value: category.id, label: category.name })) },
         { name: 'title', label: 'Course title', required: true, minLength: 3, maxLength: 160 },
         { name: 'slug', label: 'URL slug', required: true, pattern: '[a-z0-9]+(?:-[a-z0-9]+)*', maxLength: 100 },
-        { name: 'level', label: 'Course level', required: true, maxLength: 60 },
-        { name: 'duration', label: 'Duration', required: true, maxLength: 60 },
-        { name: 'mode', label: 'Training modes', type: 'multiselect', required: true, options: ['Online', 'Classroom', 'Corporate'] },
-        { name: 'fee', label: 'Price / fee', required: true, maxLength: 40, help: 'Enter a price such as 1200, a currency amount, 0, or Free.' },
-        { name: 'discounted_fee', label: 'Discounted price', maxLength: 40 },
+        { name: 'level', label: 'Course level', type: 'select', required: true, options: ['Beginner', 'Beginner friendly', 'Intermediate', 'Advanced'] },
+        { name: 'duration', label: 'Duration', type: 'select', required: true, options: ['1 month', '2 months', '3 months', '4 months', '5 months', '6 months', '9 months', '12 months'] },
+        { name: 'mode', label: 'Training modes', type: 'checkboxes', required: true, options: ['Online', 'Classroom', 'Corporate'] },
+        { name: 'fee', label: 'Price / fee', type: 'number', required: true, min: 0, max: 10000000, step: 1, help: 'Enter the amount in rupees.' },
+        { name: 'discounted_fee', label: 'Discounted price', type: 'number', min: 0, max: 10000000, step: 1 },
         { name: 'short_description', label: 'Short description', type: 'textarea', required: true, minLength: 10, maxLength: 500, wide: true },
         { name: 'description', label: 'Course description', type: 'textarea', required: true, minLength: 10, maxLength: 10000, rows: 4, wide: true },
-        { name: 'image_url', label: 'Image URL or site path', maxLength: 2048, help: 'HTTPS URL or /assets/images/ path. Uploads are not enabled.' },
-        { name: 'trainer_name', label: 'Instructor / trainer', maxLength: 100, help: 'Enter the instructor display name associated with this course.' },
-        { name: 'prerequisites', label: 'Prerequisites', type: 'textarea', maxLength: 2000, wide: true },
-        { name: 'learning_outcomes', label: 'Learning outcomes', type: 'textarea', rows: 3, wide: true, help: 'One outcome per line.' },
-        { name: 'syllabus', label: 'Syllabus modules', type: 'textarea', rows: 4, wide: true, help: 'One module per line: module title | lessons.' },
-        { name: 'faqs', label: 'Frequently asked questions', type: 'textarea', rows: 4, wide: true, help: 'One question and answer per line: question | answer.' },
+        { name: 'image_url', label: 'Course image', type: 'image', maxLength: 2048, help: 'Choose an uploaded image or enter a permitted image URL.' },
+        { name: 'trainer_id', label: 'Instructor / trainer', type: 'select', options: options => [{ value: '', label: 'No trainer assigned' }, ...options.trainers.filter(item => item.status !== 'archived').map(item => ({ value: item.id, label: item.name }))] },
+        { name: 'prerequisites', label: 'Prerequisites', type: 'course-content', entryType: 'text', itemLabel: 'Prerequisite', help: 'Add each prerequisite separately. Leave the section empty when none are needed.' },
+        { name: 'learning_outcomes', label: 'Learning outcomes', type: 'course-content', entryType: 'text', itemLabel: 'Outcome', help: 'Add each learning outcome separately.' },
+        { name: 'syllabus', label: 'Course modules', type: 'course-content', entryType: 'module', itemLabel: 'Module', help: 'Add a module title and the topics or lessons it covers.' },
+        { name: 'faqs', label: 'Frequently asked questions', type: 'course-content', entryType: 'faq', itemLabel: 'FAQ', help: 'Add a question and its answer in separate fields.' },
         { name: 'is_featured', label: 'Featured course', type: 'select', required: true, options: [{ value: 'true', label: 'Featured' }, { value: 'false', label: 'Not featured' }] },
         { name: 'status', label: 'Publication status', type: 'select', required: true, options: ['draft', 'published'] },
         { name: 'is_visible', label: 'Public visibility', type: 'select', required: true, options: [{ value: 'true', label: 'Visible' }, { value: 'false', label: 'Hidden' }] },
@@ -152,11 +153,13 @@
       const needed = ['pages', 'categories'].filter(resource => resource !== route);
       const results = await Promise.all([
         request(`/api/cms/admin/${route}`),
-        ...needed.map(resource => request(`/api/cms/admin/${resource}`))
+        ...needed.map(resource => request(`/api/cms/admin/${resource}`)),
+        request('/api/admin/trainers')
       ]);
       if (root.querySelector('#admin-content [data-cms-table]') !== table) return;
       cache[route] = results[0].items;
       needed.forEach((resource, index) => { cache[resource] = results[index + 1].items; });
+      cache.trainers = results.at(-1).items || [];
       if (route === 'pages') cache.pages = results[0].items;
       if (route === 'categories') cache.categories = results[0].items;
       root.querySelector('[data-cms-count]').textContent = String(cache[route].length);
@@ -189,7 +192,7 @@
       table.querySelector('[data-cms-empty-create]')?.addEventListener('click', () => openForm(route));
       return;
     }
-    table.innerHTML = `<table class="admin-table"><thead><tr>${config.columns.map(([, label]) => `<th scope="col">${esc(label)}</th>`).join('')}<th scope="col" class="actions-heading">ACTIONS</th></tr></thead><tbody>${records.map(record => `<tr data-record-id="${esc(record.id)}">${config.columns.map(([key]) => `<td>${renderCell(key, record)}</td>`).join('')}<td><div class="row-actions"><button type="button" class="icon-button row-action" data-cms-action="preview" data-id="${esc(record.id)}" aria-label="Preview ${esc(config.singular)}">${icon('eye', 16)}</button><button type="button" class="icon-button row-action" data-cms-action="edit" data-id="${esc(record.id)}" aria-label="Edit ${esc(config.singular)}">${icon('edit', 16)}</button><button type="button" class="icon-button row-action" data-cms-action="toggle" data-id="${esc(record.id)}" aria-label="${record.status === 'published' && record.is_visible ? 'Unpublish' : 'Publish'} ${esc(config.singular)}">${icon(record.status === 'published' && record.is_visible ? 'check' : 'arrow', 16)}</button>${route==='courses'?`<button type="button" class="admin-button button-light" data-cms-action="archive" data-id="${esc(record.id)}">Archive</button>`:''}<button type="button" class="icon-button row-action danger-action" data-cms-action="delete" data-id="${esc(record.id)}" aria-label="Delete ${esc(config.singular)}">${icon('trash', 16)}</button></div></td></tr>`).join('')}</tbody></table>`;
+    table.innerHTML = `<table class="admin-table${route === 'courses' ? ' course-admin-table' : ''}"><thead><tr>${config.columns.map(([, label]) => `<th scope="col">${esc(label)}</th>`).join('')}<th scope="col" class="actions-heading">ACTIONS</th></tr></thead><tbody>${records.map(record => `<tr data-record-id="${esc(record.id)}">${config.columns.map(([key]) => `<td>${renderCell(key, record)}</td>`).join('')}<td><div class="row-actions"><button type="button" class="icon-button row-action" data-cms-action="preview" data-id="${esc(record.id)}" aria-label="Preview ${esc(config.singular)}">${icon('eye', 16)}</button><button type="button" class="icon-button row-action" data-cms-action="edit" data-id="${esc(record.id)}" aria-label="Edit ${esc(config.singular)}">${icon('edit', 16)}</button><button type="button" class="icon-button row-action" data-cms-action="toggle" data-id="${esc(record.id)}" aria-label="${record.status === 'published' && record.is_visible ? 'Unpublish' : 'Publish'} ${esc(config.singular)}">${icon(record.status === 'published' && record.is_visible ? 'check' : 'arrow', 16)}</button>${route==='courses'?`<button type="button" class="admin-button button-light" data-cms-action="archive" data-id="${esc(record.id)}">Archive</button>`:''}<button type="button" class="icon-button row-action danger-action" data-cms-action="delete" data-id="${esc(record.id)}" aria-label="Delete ${esc(config.singular)}">${icon('trash', 16)}</button></div></td></tr>`).join('')}</tbody></table>`;
     table.querySelectorAll('[data-cms-action]').forEach(button => button.addEventListener('click', () => {
       const record = cache[route].find(item => String(item.id) === button.dataset.id);
       if (!record) return;
@@ -227,9 +230,10 @@
     if (record) {
       const value = record[fieldConfig.name];
       if (fieldConfig.name === 'is_visible' || fieldConfig.name === 'is_featured') return String(Boolean(value));
-      if (fieldConfig.name === 'learning_outcomes') return Array.isArray(value) ? value.join('\n') : '';
-      if (fieldConfig.name === 'syllabus') return Array.isArray(value) ? value.map(item => `${item.title} | ${item.lessons}`).join('\n') : '';
-      if (fieldConfig.name === 'faqs') return Array.isArray(value) ? value.map(item => `${item.q} | ${item.a}`).join('\n') : '';
+      if (fieldConfig.name === 'trainer_id') return value == null ? '' : String(value);
+      if (fieldConfig.name === 'mode') return courseContent.arrayValue(value).filter(item => typeof item === 'string');
+      if (fieldConfig.name === 'fee' || fieldConfig.name === 'discounted_fee') return /free/i.test(String(value ?? '')) ? '0' : String(value ?? '').replace(/[^\d.]/g, '');
+      if (fieldConfig.type === 'course-content') return courseContent.entriesFor(fieldConfig.name, value);
       return value ?? '';
     }
     if (fieldConfig.name === 'status') return 'draft';
@@ -237,6 +241,7 @@
     if (fieldConfig.name === 'is_featured') return 'false';
     if (fieldConfig.name === 'sort_order') return 0;
     if (fieldConfig.name === 'mode') return ['Online'];
+    if (fieldConfig.type === 'course-content') return [];
     if (fieldConfig.name === 'page_id') return cache.pages[0]?.id || '';
     if (fieldConfig.name === 'category_id') return cache.categories.find(item => item.status === 'published')?.id || cache.categories[0]?.id || '';
     return '';
@@ -245,7 +250,12 @@
   function openForm(route, record = null) {
     const config = configurations[route];
     const isEdit = Boolean(record);
-    const formFields = config.fields.map(item => field(item, formValue(route, item, record), { pages: cache.pages, categories: cache.categories })).join('');
+    const formFields = config.fields.map(item => {
+      const value = formValue(route, item, record);
+      return item.type === 'course-content'
+        ? renderCourseContentField(item, value)
+        : field(item, value, { pages: cache.pages, categories: cache.categories, trainers: cache.trainers });
+    }).join('');
     const footer = `<span class="modal-footer-spacer"></span><button class="admin-button button-light" type="button" data-modal-close>Cancel</button><button class="admin-button button-accent" type="submit" form="cms-record-form">${isEdit ? 'Save changes' : `Add ${esc(config.singular)}`}</button>`;
     showModal(modalFrame({
       title: `${isEdit ? 'Edit' : 'Add'} ${config.singular}`,
@@ -255,6 +265,49 @@
       className: 'form-modal'
     }));
     const form = root.querySelector('#cms-record-form');
+    form.addEventListener('click', event => {
+      const addButton = event.target.closest('[data-course-entry-add]');
+      const removeButton = event.target.closest('[data-course-entry-remove]');
+      const section = event.target.closest('[data-course-content]');
+      if (!section || (!addButton && !removeButton)) return;
+      const contentConfig = config.fields.find(item => item.name === section.dataset.courseContent);
+      const list = section.querySelector('[data-course-entry-list]');
+      const entries = [...list.querySelectorAll('[data-course-entry]')].map(row => readCourseEntry(contentConfig, row));
+      const updatedEntries = removeButton
+        ? courseContent.removeEntry(entries, Number(removeButton.closest('[data-course-entry]').dataset.entryIndex))
+        : courseContent.addEntry(contentConfig.name, entries);
+      list.innerHTML = updatedEntries.map((entry, index) => renderCourseEntry(contentConfig, entry, index)).join('');
+      section.querySelector('[data-course-entry-empty]').hidden = updatedEntries.length > 0;
+      section.querySelector('[data-course-entry-add]').disabled = updatedEntries.length >= 30;
+      if (addButton) list.querySelector('[data-course-entry]:last-child input, [data-course-entry]:last-child textarea')?.focus();
+    });
+    form.querySelector('[data-image-upload]')?.addEventListener('change', async event => {
+      const file = event.currentTarget.files[0];
+      if (!file) return;
+      const status = form.querySelector('[data-image-status]');
+      if (!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+        status.textContent = 'Choose a PNG, JPEG, WebP or GIF image up to 5 MB.';
+        event.currentTarget.value = '';
+        return;
+      }
+      status.textContent = 'Uploading image…';
+      try {
+        const csrfResponse = await fetch('/api/auth/csrf', { credentials: 'same-origin', cache: 'no-store' });
+        const csrf = await csrfResponse.json();
+        if (!csrfResponse.ok || !csrf.csrfToken) throw new Error(csrf.message || 'Could not verify this request.');
+        const body = new FormData(); body.append('file', file);
+        const response = await fetch('/api/admin/media?private=false', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf.csrfToken, Accept: 'application/json' }, body });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || 'Image upload failed.');
+        form.elements.image_url.value = result.url;
+        status.textContent = 'Image uploaded and selected.';
+      } catch (error) { status.textContent = error.message; }
+      finally { event.currentTarget.value = ''; }
+    });
+    form.querySelectorAll('[data-required-group="true"]').forEach(first => {
+      const group = [...form.querySelectorAll(`[name="${CSS.escape(first.name)}"]`)];
+      group.forEach(box => box.addEventListener('change', () => { const selected = group.some(item => item.checked); first.required = !selected; first.setCustomValidity(selected ? '' : 'Choose at least one training mode.'); }));
+    });
     const slugControl = form.elements.namedItem('slug');
     const titleControl = form.elements.namedItem('title') || form.elements.namedItem('name');
     if (slugControl && titleControl && !slugControl.value) {
@@ -281,51 +334,107 @@
         if (error.fieldErrors) {
           const firstField = Object.keys(error.fieldErrors)[0];
           validation.textContent = `${error.fieldErrors[firstField]} ${error.message}`;
-          form.elements.namedItem(firstField.split('.')[0])?.focus();
+          const fieldName = firstField.split('.')[0];
+          const target = form.elements.namedItem(fieldName)
+            || form.querySelector(`[data-course-content="${CSS.escape(fieldName)}"] input, [data-course-content="${CSS.escape(fieldName)}"] textarea`);
+          target?.focus();
         }
         submit.disabled = false;
       }
     });
   }
 
+  function renderCourseContentField(config, entries) {
+    const safeEntries = Array.isArray(entries) ? entries : [];
+    return `<section class="course-content-field" data-course-content="${esc(config.name)}">
+      <header class="course-content-heading"><div><h3>${esc(config.label)}</h3><small>${esc(config.help)}</small></div><button class="admin-button button-light" type="button" data-course-entry-add ${safeEntries.length >= 30 ? 'disabled' : ''}>${icon('plus', 14)} Add ${esc(config.itemLabel.toLowerCase())}</button></header>
+      <div class="course-content-entries" data-course-entry-list>${safeEntries.map((entry, index) => renderCourseEntry(config, entry, index)).join('')}</div>
+      <p class="course-content-empty" data-course-entry-empty ${safeEntries.length ? 'hidden' : ''}>No ${esc(config.itemLabel.toLowerCase())} entries yet.</p>
+    </section>`;
+  }
+
+  function renderCourseEntry(config, entry, index) {
+    const label = `${config.itemLabel} ${index + 1}`;
+    const remove = `<button class="admin-button button-light course-content-remove" type="button" data-course-entry-remove aria-label="Remove ${esc(label)}">Remove</button>`;
+    if (config.entryType === 'text') {
+      const maxLength = config.name === 'prerequisites' ? 2000 : 500;
+      return `<div class="course-content-entry" data-course-entry data-entry-index="${index}"><label class="course-content-control">${esc(label)}<input data-entry-field="value" value="${esc(entry)}" maxlength="${maxLength}" required></label>${remove}</div>`;
+    }
+    if (config.entryType === 'module') {
+      return `<div class="course-content-entry course-content-entry-pair" data-course-entry data-entry-index="${index}"><label class="course-content-control">${esc(label)} title<input data-entry-field="title" value="${esc(entry.title || '')}" maxlength="120" required></label><label class="course-content-control">Topics or lessons<textarea data-entry-field="lessons" rows="2" maxlength="2000" required>${esc(entry.lessons || '')}</textarea></label>${remove}</div>`;
+    }
+    return `<div class="course-content-entry course-content-entry-pair" data-course-entry data-entry-index="${index}"><label class="course-content-control">${esc(label)} question<input data-entry-field="q" value="${esc(entry.q || '')}" maxlength="500" required></label><label class="course-content-control">Answer<textarea data-entry-field="a" rows="2" maxlength="2000" required>${esc(entry.a || '')}</textarea></label>${remove}</div>`;
+  }
+
+  function readCourseEntry(config, row) {
+    const value = key => row.querySelector(`[data-entry-field="${key}"]`)?.value.trim() || '';
+    if (config.entryType === 'text') return value('value');
+    if (config.entryType === 'module') return { title: value('title'), lessons: value('lessons') };
+    return { q: value('q'), a: value('a') };
+  }
+
   function readForm(route, form) {
     const values = {};
     for (const item of configurations[route].fields) {
+      if (item.type === 'course-content') {
+        const section = form.querySelector(`[data-course-content="${CSS.escape(item.name)}"]`);
+        const entries = [...section.querySelectorAll('[data-course-entry]')].map(row => readCourseEntry(item, row));
+        values[item.name] = courseContent.serialize(item.name, entries);
+        continue;
+      }
       const control = form.elements.namedItem(item.name);
       if (!control) continue;
       if (item.type === 'multiselect') values[item.name] = [...control.selectedOptions].map(option => option.value);
+      else if (item.type === 'checkboxes') values[item.name] = [...form.querySelectorAll(`[name="${CSS.escape(item.name)}"]:checked`)].map(option => option.value);
+      else if (item.type === 'image') values[item.name] = control.value.trim();
       else if (item.name === 'is_visible' || item.name === 'is_featured') values[item.name] = control.value === 'true';
-      else if (item.type === 'number') values[item.name] = Number(control.value);
+      else if (item.type === 'number') values[item.name] = control.value.trim();
       else values[item.name] = control.value.trim();
     }
     if (route === 'courses') {
-      values.learning_outcomes = values.learning_outcomes.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-      values.syllabus = values.syllabus.split(/\r?\n/).map(parsePair).filter(item => item.title && item.lessons);
-      values.faqs = values.faqs.split(/\r?\n/).map(parsePair).filter(item => item.title && item.lessons).map(item => ({ q: item.title, a: item.lessons }));
+      values.trainer_id = values.trainer_id ? Number(values.trainer_id) : null;
     }
     return values;
   }
 
-  function parsePair(line) {
-    const separator = line.indexOf('|');
-    if (separator < 0) return { title: '', lessons: '' };
-    return { title: line.slice(0, separator).trim(), lessons: line.slice(separator + 1).trim() };
-  }
-
   function preview(route, record) {
     const config = configurations[route];
-    const entries = config.fields.map(item => {
-      const value = record[item.name];
-      const output = Array.isArray(value)
-        ? value.map(item => typeof item === 'object' ? Object.values(item).join(' — ') : item).join('\n')
-        : String(value ?? '—');
-      return `<div class="detail-field"><span>${esc(item.label)}</span><strong>${esc(output || '—')}</strong></div>`;
-    }).join('');
+    const courseSections = route === 'courses' ? courseContent.previewSections(record) : null;
+    const details = config.fields
+      .filter(item => item.type !== 'course-content')
+      .map(item => {
+        const value = item.name === 'mode' ? courseContent.arrayValue(record[item.name]).filter(entry => typeof entry === 'string').join(', ') : record[item.name];
+        const output = Array.isArray(value) ? value.join(', ') : String(value ?? '—');
+        return `<div class="detail-field"><span>${esc(item.label)}</span><strong>${esc(output || '—')}</strong></div>`;
+      }).join('');
+    const contentSections = courseSections ? [
+      {
+        key: 'prerequisites', label: 'Prerequisites', empty: 'No prerequisites have been added.',
+        entries: courseSections.prerequisites,
+        render: entries => `<ul>${entries.map(entry => `<li>${esc(entry)}</li>`).join('')}</ul>`
+      },
+      {
+        key: 'learning_outcomes', label: 'Learning Outcomes', empty: 'No learning outcomes have been added.',
+        entries: courseSections.learning_outcomes,
+        render: entries => `<ul>${entries.map(entry => `<li>${esc(entry)}</li>`).join('')}</ul>`
+      },
+      {
+        key: 'syllabus', label: 'Syllabus Modules', empty: 'No syllabus modules have been added.',
+        entries: courseSections.syllabus,
+        render: entries => entries.map(entry => `<article class="course-preview-item"><h4>${esc(entry.title)}</h4><p>${esc(entry.lessons)}</p></article>`).join('')
+      },
+      {
+        key: 'faqs', label: 'Frequently Asked Questions', empty: 'No frequently asked questions have been added.',
+        entries: courseSections.faqs,
+        render: entries => entries.map(entry => `<article class="course-preview-item course-preview-faq"><h4>${esc(entry.q)}</h4><p>${esc(entry.a)}</p></article>`).join('')
+      }
+    ].map(section => `<section class="course-preview-section" aria-labelledby="course-preview-${section.key}"><h3 id="course-preview-${section.key}">${section.label}</h3>${section.entries.length ? section.render(section.entries) : `<p class="course-preview-empty" role="status">${section.empty}</p>`}</section>`).join('') : '';
     showModal(modalFrame({
       title: `${config.singular[0].toUpperCase()}${config.singular.slice(1)} preview`,
       subtitle: 'Preview of the saved CMS fields. Plain text is escaped on public pages.',
-      body: `<div class="record-detail-grid">${entries}</div>`,
-      footer: '<button class="admin-button button-light" type="button" data-modal-close>Close preview</button>'
+      body: `<div class="record-detail-grid">${details}</div>${contentSections ? `<div class="course-preview-sections">${contentSections}</div>` : ''}`,
+      footer: '<button class="admin-button button-light" type="button" data-modal-close>Close preview</button>',
+      className: route === 'courses' ? 'course-preview-modal' : ''
     }));
   }
 

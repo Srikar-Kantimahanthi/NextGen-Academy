@@ -260,7 +260,7 @@ a { color: inherit; }
 }
 
 @media (max-width: 1024px) {
-  .auth-shell { grid-template-columns: minmax(330px, 42%) minmax(0, 58%); }
+  .auth-shell { grid-template-columns: minmax(0, 42%) minmax(0, 58%); }
   .auth-aside { padding-inline: 36px; }
   .auth-main { padding-inline: 42px; }
 }

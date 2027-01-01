@@ -45,9 +45,9 @@ const definitions = {
   },
   courses: {
     table: 'courses',
-    columns: ['category_id', 'slug', 'title', 'level', 'duration', 'mode', 'fee', 'discounted_fee', 'short_description', 'description', 'image_url', 'trainer_name', 'prerequisites', 'learning_outcomes', 'syllabus', 'faqs', 'is_featured', 'status', 'is_visible', 'sort_order'],
+    columns: ['category_id', 'slug', 'title', 'level', 'duration', 'mode', 'fee', 'discounted_fee', 'short_description', 'description', 'image_url', 'trainer_id', 'trainer_name', 'prerequisites', 'learning_outcomes', 'syllabus', 'faqs', 'is_featured', 'status', 'is_visible', 'sort_order'],
     listSql: `SELECT c.id, c.category_id, cat.name AS category, c.slug, c.title, c.level, c.duration, c.mode, c.fee, c.discounted_fee,
-      c.short_description, c.description, c.image_url, c.trainer_name, c.prerequisites, c.learning_outcomes, c.syllabus, c.faqs,
+      c.short_description, c.description, c.image_url, c.trainer_id, COALESCE(t.name,c.trainer_name) AS trainer_name, c.prerequisites, c.learning_outcomes, c.syllabus, c.faqs,
       c.is_featured, c.status, c.is_visible, c.sort_order, c.created_at, c.updated_at,
       (SELECT COUNT(*) FROM course_enrollments e WHERE e.course_id=c.id AND e.enrollment_status IN ('active','completed')) AS enrollment_count,
       (SELECT COALESCE(ROUND(AVG(
@@ -56,7 +56,7 @@ const definitions = {
         NULLIF((SELECT COUNT(*) FROM course_lessons l JOIN course_modules m ON m.id=l.module_id
           WHERE m.course_id=c.id AND m.is_published=1 AND l.is_published=1),0)
       ),0),0) FROM course_enrollments e WHERE e.course_id=c.id AND e.enrollment_status IN ('active','completed')) AS average_progress
-      FROM courses c JOIN course_categories cat ON cat.id = c.category_id ORDER BY c.sort_order, c.id`
+      FROM courses c JOIN course_categories cat ON cat.id = c.category_id LEFT JOIN academy_trainers t ON t.id=c.trainer_id ORDER BY c.sort_order, c.id`
   }
 };
 
@@ -153,10 +153,10 @@ router.get('/public/courses', async (_request, response, next) => {
   try {
     const [rows] = await getConnectionPool().execute(
       `SELECT c.slug, c.title, cat.name AS category, c.level, c.duration, c.mode, c.fee, c.discounted_fee,
-        c.short_description, c.description, c.image_url, c.trainer_name, c.prerequisites,
+        c.short_description, c.description, c.image_url, COALESCE(t.name,c.trainer_name) AS trainer_name, c.prerequisites,
         c.learning_outcomes, c.syllabus, c.faqs, c.is_featured
         FROM courses c
-        JOIN course_categories cat ON cat.id = c.category_id
+        JOIN course_categories cat ON cat.id = c.category_id LEFT JOIN academy_trainers t ON t.id=c.trainer_id
         WHERE c.status = 'published' AND c.is_visible = 1
           AND cat.status = 'published' AND cat.is_visible = 1
         ORDER BY c.sort_order, c.id`
@@ -253,7 +253,11 @@ router.post('/admin/:resource', adminOnly, cmsPermission, requireCsrf, async (re
     const definition = definitions[kind];
     const values = validateCmsPayload(kind, request.body);
     const columns = definition.columns;
-    const params = columns.map(column => {
+      if (kind === 'courses') {
+        const [[trainer]] = values.trainer_id == null ? [[null]] : await getConnectionPool().execute("SELECT id,name FROM academy_trainers WHERE id=? AND status<>'archived'", [values.trainer_id]);
+        values.trainer_name = trainer?.name || '';
+      }
+      const params = columns.map(column => {
       const value = values[column];
       return ['mode', 'learning_outcomes', 'syllabus', 'faqs'].includes(column) ? JSON.stringify(value) : value;
     });
@@ -291,7 +295,11 @@ router.put('/admin/:resource/:id', adminOnly, cmsPermission, requireCsrf, async 
     const definition = definitions[kind];
     const values = validateCmsPayload(kind, request.body);
     const columns = definition.columns;
-    const params = columns.map(column => {
+      if (kind === 'courses') {
+        const [[trainer]] = values.trainer_id == null ? [[null]] : await getConnectionPool().execute("SELECT id,name FROM academy_trainers WHERE id=? AND status<>'archived'", [values.trainer_id]);
+        values.trainer_name = trainer?.name || '';
+      }
+      const params = columns.map(column => {
       const value = values[column];
       return ['mode', 'learning_outcomes', 'syllabus', 'faqs'].includes(column) ? JSON.stringify(value) : value;
     });
@@ -299,8 +307,9 @@ router.put('/admin/:resource/:id', adminOnly, cmsPermission, requireCsrf, async 
       const connection = await getConnectionPool().getConnection();
       try {
         await connection.beginTransaction();
-        const [[current]] = await connection.execute('SELECT status,is_visible FROM courses WHERE id=? FOR UPDATE', [Number(request.params.id)]);
+        const [[current]] = await connection.execute('SELECT status,is_visible,trainer_id,trainer_name FROM courses WHERE id=? FOR UPDATE', [Number(request.params.id)]);
         if (!current) { await connection.rollback(); return response.status(404).json({ status: 'error', message: 'CMS record not found.' }); }
+        if (values.trainer_id == null && current.trainer_id == null) values.trainer_name = current.trainer_name;
         const [result] = await connection.execute(
           `UPDATE ${definition.table} SET ${columns.map(column => `${column} = ?`).join(', ')}, updated_at = UTC_TIMESTAMP() WHERE id = ?`,
           [...params, Number(request.params.id)]

@@ -53,6 +53,7 @@
   let categorySearch = '';
   let categoryFilter = '';
   let adminAuthenticated = false;
+  let administratorRole = '';
   let newEnquiryCount = null;
   let enquiryCountUnavailable = false;
   let enquiryCountRequestId = 0;
@@ -331,7 +332,7 @@
           <button type="button" class="sidebar-collapse" data-collapse aria-label="${collapsed ? 'Expand' : 'Collapse'} sidebar">${icon('collapse')}</button>
           <div class="sidebar-demo-label"><span></span> ADMIN WORKSPACE</div>
           <nav class="sidebar-nav" aria-label="Admin navigation">
-            ${navigation.map(group => `<div class="sidebar-group"><span class="sidebar-group-label">${esc(group.group)}</span>${group.items.map(([route, label, iconName, badge]) => `<a class="sidebar-link ${activeRoute === route ? 'is-active' : ''}" href="${routeUrl(route)}" data-route="${route}" title="${esc(label)}" aria-current="${activeRoute === route ? 'page' : 'false'}">${icon(iconName)}<span class="sidebar-link-label">${esc(label)}</span>${badge ? `<span class="sidebar-count" data-enquiry-count aria-label="New enquiries">${newEnquiryCount == null ? '…' : newEnquiryCount}</span>` : ''}</a>`).join('')}</div>`).join('')}
+            ${navigation.map(group => `<div class="sidebar-group"><span class="sidebar-group-label">${esc(group.group)}</span>${group.items.filter(([route]) => administratorRole === 'super_admin' || !['admin_accounts','permissions'].includes(route)).map(([route, label, iconName, badge]) => `<a class="sidebar-link ${activeRoute === route ? 'is-active' : ''}" href="${routeUrl(route)}" data-route="${route}" title="${esc(label)}" aria-current="${activeRoute === route ? 'page' : 'false'}">${icon(iconName)}<span class="sidebar-link-label">${esc(label)}</span>${badge ? `<span class="sidebar-count" data-enquiry-count aria-label="New enquiries" hidden>${newEnquiryCount == null ? '…' : newEnquiryCount}</span>` : ''}</a>`).join('')}</div>`).join('')}
             <div class="sidebar-group sidebar-bottom"><span class="sidebar-group-label">Account</span>
               <a class="sidebar-link ${activeRoute === 'profile' ? 'is-active' : ''}" href="#/profile" data-route="profile" title="Admin profile" aria-current="${activeRoute === 'profile' ? 'page' : 'false'}">${icon('profile')}<span class="sidebar-link-label">Admin profile</span></a>
               <button class="sidebar-link sidebar-logout" type="button" data-logout title="Sign out of admin account">${icon('logout')}<span class="sidebar-link-label">Sign out</span></button>
@@ -349,7 +350,7 @@
             </div>
           </header>
           <main class="admin-content" id="admin-content" tabindex="-1"></main>
-          <footer class="admin-footer"><span>NextGen Academy Admin · Authenticated workspace</span><span>Dashboard records remain in-memory demo data</span></footer>
+          <footer class="admin-footer"><span>NextGen Academy Admin · Authenticated workspace</span><span>Academy records are stored in MySQL</span></footer>
         </div>
         <div id="admin-modal-root"></div><div id="admin-toast-root" aria-live="polite"></div>
       </div>`;
@@ -459,6 +460,12 @@
       link.classList.toggle('is-active', selected);
       link.setAttribute('aria-current', selected ? 'page' : 'false');
     });
+    if (administratorRole !== 'super_admin' && ['admin_accounts', 'permissions'].includes(activeRoute)) {
+      root.querySelector('#page-title').textContent = 'Restricted section';
+      root.querySelector('#breadcrumb-current').textContent = 'Restricted section';
+      content.innerHTML = '<section class="panel" role="alert"><div class="demo-callout"><strong>Super administrator access required.</strong><p>This section is restricted to super administrators.</p></div></section>';
+      return;
+    }
     if (window.Stage10Ops?.handles(activeRoute)) window.Stage10Ops.render(activeRoute, content);
     else if (activeRoute === 'dashboard') content.innerHTML = renderDashboard();
     else if (activeRoute === 'settings') content.innerHTML = renderSettings();
@@ -489,12 +496,12 @@
       const count = Number(result.new_count);
       if (!response.ok || !Number.isSafeInteger(count) || count < 0) throw new Error('Enquiry count unavailable.');
       newEnquiryCount = count;
-      if (badge?.isConnected) { badge.textContent = String(count); badge.title = `${count} new enquiries`; }
+      if (badge?.isConnected) { badge.textContent = String(count); badge.title = `${count} new enquiries`; badge.hidden = count === 0; }
     } catch {
       if (requestId !== enquiryCountRequestId) return;
       newEnquiryCount = null;
       enquiryCountUnavailable = true;
-      if (badge?.isConnected) { badge.textContent = '--'; badge.title = 'Enquiry count unavailable'; }
+      if (badge?.isConnected) { badge.textContent = '--'; badge.title = 'Enquiry count unavailable'; badge.hidden = true; }
     }
     if (activePopover === 'notifications') renderPopover();
   }
@@ -1294,6 +1301,7 @@
       const result = await response.json();
       state.profile.name = result.user.name;
       state.profile.email = result.user.email;
+      administratorRole = result.user.role || 'admin';
       adminAuthenticated = true;
     } catch (error) {
       root.textContent = `${error.message} Refresh the page after checking the server connection.`;

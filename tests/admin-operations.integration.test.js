@@ -37,7 +37,7 @@ test('Stage 10 student, enquiry, dashboard, and audit APIs persist safely', {
 
     let response=await api('/api/admin/dashboard');assert.equal(response.status,401);response=await api('/api/admin/batches');assert.equal(response.status,401,'Batch data must require administrator authorization.');response=await api('/api/admin/activity');assert.equal(response.status,401,'Audit history must require administrator authentication.');
     response=await api('/api/public/enquiries',{method:'POST',body:{name:'',email:'bad',phone:'1',message:'x'}});assert.equal(response.status,400);
-    response=await api('/api/public/enquiries',{method:'POST',body:{name:'Stage 10 enquiry',email:`visitor-${marker}@example.test`,phone:'+1 202 555 0134',subject:'Course details',courseTitle:'',message:'Please share the next course schedule.'}});assert.equal(response.status,201);enquiryId=(await response.json()).id;
+    response=await api('/api/public/enquiries',{method:'POST',body:{name:'Stage 10 enquiry',email:`visitor-${marker}@example.test`,phone:'+91 98765 43210',subject:'Course details',courseTitle:'',message:'Please share the next course schedule.'}});assert.equal(response.status,201);enquiryId=(await response.json()).id;
     const [[stored]]=await pool.execute('SELECT name,status FROM academy_enquiries WHERE id=?',[enquiryId]);assert.equal(stored.name,'Stage 10 enquiry');assert.equal(stored.status,'new');
 
     response=await api('/api/auth/csrf');assert.equal(response.status,200);jar.csrf=(await response.json()).csrfToken;
